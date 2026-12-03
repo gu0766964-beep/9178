@@ -6,6 +6,7 @@ zip 打包 assets/dex/清单 → apksigner 签名 → 校验。
 """
 import glob
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -91,11 +92,22 @@ APKSIGNER_JAR = os.path.join(BUILD_TOOLS, 'lib', 'apksigner.jar')
 D8_JAR = os.path.join(BUILD_TOOLS, 'lib', 'd8.jar')
 
 
+def _mask(cmd):
+    """命令行回显时抹掉口令，免得 build 日志里躺着明文 KEYSTORE_PASS。"""
+    if not isinstance(cmd, list):
+        return cmd
+    out = []
+    for a in cmd:
+        a = str(a)
+        out.append('pass:***' if a.startswith('pass:') else a)
+    return ' '.join(out)
+
+
 def run(cmd, **kw):
-    print('$', ' '.join(cmd) if isinstance(cmd, list) else cmd)
+    print('$', _mask(cmd))
     r = subprocess.run(cmd, **kw)
     if r.returncode != 0:
-        raise SystemExit('命令失败(%d): %s' % (r.returncode, cmd))
+        raise SystemExit('命令失败(%d): %s' % (r.returncode, _mask(cmd)))
     return r
 
 
@@ -155,18 +167,100 @@ def step_dex(class_files):
     return dex
 
 
+KEYSPEC_PATH = os.path.join(ROOT, 'signing', 'expected-key.json')
+
+
+def load_keyspec():
+    """线上签名密钥的证书指纹（唯一事实来源）。缺文件就拒绝出包。"""
+    if not os.path.isfile(KEYSPEC_PATH):
+        raise SystemExit('缺少 %s —— 没有它就无法确认签名身份，拒绝出包。' % KEYSPEC_PATH)
+    with open(KEYSPEC_PATH, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def norm_fp(s):
+    """把 XX:XX 或 xx... 统一成大写无冒号形式，便于比较。"""
+    return (s or '').replace(':', '').replace(' ', '').upper()
+
+
+def capture(cmd):
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit('命令失败(%d): %s\n%s' % (r.returncode, _mask(cmd), (r.stderr or r.stdout)[:600]))
+    return (r.stdout or '') + (r.stderr or '')
+
+
+def resolve_pass(spec, field='storepass'):
+    """口令解析：字面值直接用；写成 env:NAME 就从环境变量取（仓库里不存口令）。"""
+    raw = str(spec.get(field) or '')
+    if raw.startswith('env:'):
+        name = raw[4:].strip()
+        val = os.environ.get(name, '')
+        if not val:
+            raise SystemExit(
+                '缺少口令：expected-key.json 声明 %s 取自环境变量 %s，但当前环境没有设置。\n'
+                '  export %s=<口令>   # 口令见交付目录 KEYSTORE_PASS.txt' % (field, name, name))
+        return val
+    return raw
+
+
+def read_keystore_cert(ks, storepass):
+    out = capture([KEYTOOL, '-list', '-v', '-keystore', ks, '-storepass', storepass])
+    m = re.search(r'SHA256:\s*([0-9A-Fa-f:]{95})', out)
+    if not m:
+        raise SystemExit('keytool 输出里找不到 SHA256 指纹：\n' + out[:800])
+    return m.group(1), out
+
+
+def assert_keystore(ks):
+    """签名前：本地 keystore 必须就是线上那把，否则打出来的包装不上。"""
+    spec = load_keyspec()['current']
+    fp, _ = read_keystore_cert(ks, resolve_pass(spec, 'storepass'))
+    if norm_fp(fp) != norm_fp(spec['sha256']):
+        raise SystemExit(
+            '签名密钥不匹配，拒绝出包！\n'
+            '  本机  : %s\n  线上  : %s\n'
+            '  用这把钥匙打的包无法覆盖安装（INSTALL_FAILED_UPDATE_INCOMPATIBLE）。\n'
+            '  正确做法: KEYSTORE_PASS=*** ./tools/keystore_restore.sh 再用 tools/verify_keystore.sh 复核。'
+            % (fp, spec['sha256']))
+    print('密钥校验通过: %s' % fp)
+    return fp
+
+
+def assert_apk_cert(apk):
+    """签名后：成品 APK 实际使用的证书必须与预期一致（防止 apksigner 静默回退）。"""
+    spec = load_keyspec()['current']
+    out = capture([JAVA, '-jar', APKSIGNER_JAR, 'verify', '--print-certs', apk])
+    m = re.search(r'certificate SHA-256 digest:\s*([0-9a-fA-F]{64})', out)
+    if not m:
+        raise SystemExit('apksigner 没打印证书指纹，无法确认签名：\n' + out[:800])
+    got = m.group(1)
+    if norm_fp(got) != norm_fp(spec['sha256_plain']):
+        raise SystemExit('成品签名指纹不符：%s != %s' % (got, spec['sha256_plain']))
+    print('成品签名指纹一致: %s' % got)
+    return got
+
+
 def step_keystore():
-    # keystore 放项目根（build/ 会被 step_clean 整个删掉，keytool 每次生成
-    # 都是全新随机密钥——keystore 一旦被删，新包与旧包签名就会不一致，
-    # 覆盖安装报 INSTALL_FAILED_UPDATE_INCOMPATIBLE）。
+    # keystore 放项目根（build/ 会被 step_clean 整个删掉）。绝不在这里现场生成：
+    # keytool 每次生成都是全新随机密钥，一旦悄悄换钥匙，新包与旧包签名就不一致，
+    # 覆盖安装报 INSTALL_FAILED_UPDATE_INCOMPATIBLE，而打包过程看起来完全正常。
     ks = os.path.join(ROOT, 'debug.keystore')
     if os.path.isfile(ks):
         return ks
-    run([KEYTOOL, '-genkeypair', '-keystore', ks, '-storetype', 'PKCS12',
-         '-storepass', 'android', '-keypass', 'android',
-         '-alias', 'androiddebugkey', '-keyalg', 'RSA', '-keysize', '2048',
-         '-validity', '10950', '-dname', 'CN=Android Debug,O=Android,C=US'])
-    return ks
+    if os.environ.get('MOW_ALLOW_NEW_KEY') == '1':
+        print('!! MOW_ALLOW_NEW_KEY=1：生成一次性测试密钥，产物不可覆盖安装、不可发布')
+        run([KEYTOOL, '-genkeypair', '-keystore', ks, '-storetype', 'PKCS12',
+             '-storepass', 'android', '-keypass', 'android',
+             '-alias', 'androiddebugkey', '-keyalg', 'RSA', '-keysize', '2048',
+             '-validity', '10950', '-dname', 'CN=Android Debug,O=Android,C=US'])
+        return ks
+    raise SystemExit(
+        '找不到 %s。\n'
+        '  发布/覆盖更新必须用线上那把钥匙：\n'
+        '    KEYSTORE_PASS=<口令> ./tools/keystore_restore.sh\n'
+        '    ./tools/verify_keystore.sh debug.keystore\n'
+        '  只做一次性的冒烟测试（产物不能发布）: MOW_ALLOW_NEW_KEY=1 python3 tools/build_apk.py' % ks)
 
 
 STORED_ENTRIES = ['AndroidManifest.xml', 'classes.dex', 'resources.arsc']
@@ -247,10 +341,13 @@ def step_zip(manifest_path, dex_path):
 
 
 def step_sign(unsigned, ks):
+    spec = load_keyspec()['current']
+    storepass = resolve_pass(spec, 'storepass')
+    keypass = resolve_pass(spec, 'keypass')
     signed = os.path.join(DIST, APP_NAME)
     run([JAVA, '-jar', APKSIGNER_JAR, 'sign',
-         '--ks', ks, '--ks-pass', 'pass:android', '--key-pass', 'pass:android',
-         '--ks-key-alias', 'androiddebugkey',
+         '--ks', ks, '--ks-pass', 'pass:' + storepass, '--key-pass', 'pass:' + keypass,
+         '--ks-key-alias', spec.get('alias') or 'androiddebugkey',
          '--min-sdk-version', str(MIN_SDK), '--max-sdk-version', str(TARGET_SDK),
          '--v1-signing-enabled', 'true', '--v2-signing-enabled', 'true',
          '--out', signed, unsigned])
@@ -281,9 +378,16 @@ def main():
     classes = step_javac()
     dex = step_dex(classes)
     ks = step_keystore()
+    throwaway = os.environ.get('MOW_ALLOW_NEW_KEY') == '1'
+    if throwaway:
+        print('!! 一次性测试密钥：跳过签名身份校验，产物不可发布、不可覆盖安装')
+    else:
+        assert_keystore(ks)
     unsigned = step_zip(man, dex)
     signed = step_sign(unsigned, ks)
     step_verify(signed)
+    if not throwaway:
+        assert_apk_cert(signed)
     print('\n完成：' + signed)
 
 

@@ -1,19 +1,36 @@
 /* 由 tools/gen_manifest.py 自动生成，请勿手改。
    作用：把公告与历史版本内置进 APK（冷更新），随安装包一起下发。*/
 window.__MOW_NOTICE__ = {
- "versionCode": 69,
- "versionName": "2.5.37",
- "date": "2026-11-16",
- "apkUrl": "https://github.com/gu0766964-beep/9178/releases/download/v2.5.37/survivor-2.5.37.apk",
+ "versionCode": 70,
+ "versionName": "2.5.38",
+ "date": "2026-12-03",
+ "apkUrl": "https://github.com/gu0766964-beep/9178/releases/download/v2.5.38/survivor-2.5.38.apk",
  "notice": {
   "add": [
-   "公告面板「下载完整安装包」按钮收窄：由通栏满宽改为只包住文字（左右内边距 34px）、水平居中，与下方「查看历史版本」「知道了」对齐",
-   "更新弹窗「稍后再说」按钮同样收窄，与「下载完整安装包」成一列居中"
+   "签名密钥更新：2.5.38 起使用新的发布密钥（RSA-4096）。从 2.5.37 及更早版本升级需先卸载一次，属一次性动作，此后签名固定",
+   "构建链加固：打包前校验签名身份，指纹不符直接拒绝出包；新增一键发版 ship.sh 与密钥审计 key_audit.py",
+   "仓库接手维护：签名密钥保管文档与交接清单归档到 docs/keystore/"
   ],
-  "fix": []
+  "fix": [
+   "README 版本号与云端清单长期不一致"
+  ]
  },
- "noticeId": "v2.5.37-69-2026-11-16-6ffa4f",
+ "noticeId": "v2.5.38-70-2026-12-03-9c2190",
  "cloudHistory": [
+  {
+   "id": "v2.5.38-70-2026-12-03-9c2190",
+   "versionCode": 70,
+   "versionName": "2.5.38",
+   "date": "2026-12-03",
+   "add": [
+    "签名密钥更新：2.5.38 起使用新的发布密钥（RSA-4096）。从 2.5.37 及更早版本升级需先卸载一次，属一次性动作，此后签名固定",
+    "构建链加固：打包前校验签名身份，指纹不符直接拒绝出包；新增一键发版 ship.sh 与密钥审计 key_audit.py",
+    "仓库接手维护：签名密钥保管文档与交接清单归档到 docs/keystore/"
+   ],
+   "fix": [
+    "README 版本号与云端清单长期不一致"
+   ]
+  },
   {
    "id": "v2.5.37-69-2026-11-16-6ffa4f",
    "versionCode": 69,
@@ -240,6 +257,19 @@ window.__MOW_NOTICE__ = {
   }
  ],
  "history": [
+  {
+   "versionCode": 70,
+   "versionName": "2.5.38",
+   "date": "2026-12-03",
+   "add": [
+    "签名密钥更新：2.5.38 起使用新的发布密钥（RSA-4096）。从 2.5.37 及更早版本升级需先卸载一次，属一次性动作，此后签名固定",
+    "构建链加固：打包前校验签名身份，指纹不符直接拒绝出包；新增一键发版 ship.sh 与密钥审计 key_audit.py",
+    "仓库接手维护：签名密钥保管文档与交接清单归档到 docs/keystore/"
+   ],
+   "fix": [
+    "README 版本号与云端清单长期不一致"
+   ]
+  },
   {
    "versionCode": 69,
    "versionName": "2.5.37",

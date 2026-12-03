@@ -1,0 +1,62 @@
+{
+  "_comment": "发布签名密钥的唯一事实来源。current 就是线上版本正在用的那把 —— 动它等于让『覆盖安装』失效，改之前先看 docs/keystore/签名密钥保管文档.md",
+  "_updated": "2026-12-03",
+  "current": {
+    "sha256": "77:73:2C:AA:34:6D:4B:CE:AD:21:9B:ED:B2:EF:8F:67:CC:5B:BE:6D:2C:0A:F8:00:91:E1:B7:E1:BC:1B:B8:89",
+    "sha256_plain": "77732caa346d4bcead219bedb2ef8f67cc5bbe6d2c0af80091e1b7e1bc1bb889",
+    "serial": "0xa616e0ce84b6d16d",
+    "subject": "C=CN, O=MOW, OU=9178, CN=Endless Mow Release",
+    "alias": "androiddebugkey",
+    "storepass": "env:KEYSTORE_PASS",
+    "keypass": "env:KEYSTORE_PASS",
+    "keyalg": "RSA",
+    "keysize": 4096,
+    "storetype": "PKCS12",
+    "not_before": "2026-12-03T06:07:54Z",
+    "not_after": "2056-11-25T06:07:54Z",
+    "valid_from_version": "2.5.38",
+    "keystore_sha256": "78956ef1fe62c392a371679514d087933c15ce5ae5825e3627c6f9bd58ef9e62",
+    "backup": "signing/debug.keystore.enc",
+    "backup_sha256": "e9c83053d4f008e000804722648aa89de1f72e367e1d44e29ec7aba165341dc0",
+    "backup_cipher": "AES-256-CBC / PBKDF2-HMAC-SHA256 iter=200000",
+    "backup_passphrase_location": "KEYSTORE_PASS（不在仓库里；口令另存于交付目录 KEYSTORE_PASS.txt）",
+    "cert_file": "signing/cert.pem",
+    "public_key_file": "signing/public-key.pem",
+    "evidence": "2026-12-03 keytool -genkeypair（RSA-4096 / validity 10950 天 / PKCS12），证书自签，指纹由 openssl x509 -fingerprint -sha256 复算"
+  },
+  "legacy": [
+    {
+      "sha256": "59:8F:FE:D9:0A:26:74:9C:8B:1D:A0:BB:75:24:09:61:B3:14:19:F8:22:24:20:FA:E7:E1:8E:88:D2:E9:4E:94",
+      "sha256_plain": "598ffed90a26749c8b1da0bb75240961b31419f8222420fae7e18e88d2e94e94",
+      "serial": "0x1a32859f4d1618f1",
+      "subject": "CN=Android Debug, O=Android, C=US",
+      "alias": "androiddebugkey",
+      "storepass": "android",
+      "keypass": "android",
+      "valid_from_version": "2.5.36",
+      "valid_until_version": "2.5.37",
+      "status": "retired-password-unknown",
+      "not_before": "2026-11-15T14:31:42Z",
+      "not_after": "2056-11-07T14:31:42Z",
+      "backup": "signing/legacy/debug-2.5.37-retired.keystore.enc",
+      "backup_sha256": "46af10e9cd8b91327dbc09f066f4e2f159d769b3aefafda99b32d4abe19928eb",
+      "note": "v2.5.36–v2.5.37 的发布密钥。密文仍在仓库里，但口令从未被掌握，无法恢复；留档仅供指纹比对。装过 v2.5.37 及更早版本的设备升级到 v2.5.38 必须卸载一次。",
+      "evidence": "v2.5.37 release APK META-INF/ANDROIDD.RSA, sha256 a03961204147fb2057c445274a6cb27a604943a6ddaf490babe718c2b1977140"
+    },
+    {
+      "sha256": "57:0D:5C:68:D4:E8:3E:5A:98:23:29:1A:C0:2B:99:44:0C:A7:A0:87:3D:BB:58:7D:74:03:2F:38:DE:4E:5D:5A",
+      "sha256_plain": "570d5c68d4e83e5a9823291ac02b99440ca7a0873dbb587d74032f38de4e5d5a",
+      "serial": "0x62b1e28f77153589",
+      "subject": "CN=Android Debug, O=Android, C=US",
+      "alias": "androiddebugkey",
+      "storepass": "android",
+      "keypass": "android",
+      "valid_until_version": "2.5.35",
+      "status": "lost",
+      "note": "v2.5.35 及更早的签名密钥，已丢失。装过 <=2.5.35 的设备只能卸载一次再装新版。",
+      "not_before": "2026-11-07T04:58:18Z",
+      "not_after": "2056-10-30T04:58:18Z",
+      "evidence": "v2.5.35 release APK META-INF/ANDROIDD.RSA（实测 serial 62B1E28F77153589）"
+    }
+  ]
+}

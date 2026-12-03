@@ -4,9 +4,9 @@
 
 | | |
 |---|---|
-| **安装包** | `dist/survivor-2.5.34.apk`（约 160 MB · 已含 8 个首页背景视频） |
-| **版本** | 2.5.34 · versionCode 66 · minSdk 24（Android 7.0+） |
-| **包名 / 签名** | `com.mow.survivor` · debug keystore（v2/v3 签名，2.1.1 起固定） |
+| **安装包** | `dist/survivor-2.5.38.apk`（约 160 MB · 已含 8 个首页背景视频） |
+| **版本** | 2.5.38 · versionCode 70 · minSdk 24（Android 7.0+） |
+| **包名 / 签名** | `com.mow.survivor` · 发布密钥 `CN=Endless Mow Release`（RSA-4096，v1+v2 签名，2.5.38 起） |
 | **技术栈** | Android 原生壳（横屏全屏 WebView）+ 纯本地 Canvas2D 游戏逻辑 |
 | **更新方式** | **全冷更新 + 公告热更新** — 游戏本体全部内置在 APK 里，装新 APK 才更新；只有「公告」会运行时从云端拉取，改公告不必发版 |
 
@@ -36,8 +36,9 @@
 2. 点击安装；系统提示「未知来源应用」属正常（自签名测试包）。
 3. 桌面出现「无尽割草」图标（你上传的那张图），点开直接进游戏。
 
-> 从 2.1.1 起签名已固定，可直接覆盖安装、存档保留。
-> **仅从 2.1 或更早版本升级时需先卸载一次**（旧版私钥丢失无法续签，卸载会清掉存档与导入的音乐）。
+> 签名在手时可直接覆盖安装、存档保留。
+> **从 2.5.37 及更早版本升级到 2.5.38 需先卸载一次**（2.5.38 起改用新的发布密钥，旧密钥口令从未掌握、无法续签；卸载会清掉存档与导入的音乐）。2.5.38 之后签名重新固定，后续版本可正常覆盖升级。
+> 历史：2.1.1 起曾固定过一把钥匙，2.5.35 及更早那把已丢失，2.5.36 换过一次，2.5.38 再次更换为当前这把。
 
 ### 🛡 被「超级守护 · 应用核准（备案）」拦住怎么办
 
@@ -158,6 +159,14 @@ python3 tools/release.py --no-bump --skip-build --force  # 不升版本，重发
 ---
 
 ## 📜 更新历史
+### v2.5.38 · 换用新的发布签名密钥 + 构建链加固
+
+- **签名密钥更新**：2.5.38 起使用新的发布密钥（`CN=Endless Mow Release`，RSA-4096，有效期至 2056 年）。从 2.5.37 及更早版本升级需先卸载一次，属一次性动作，此后签名固定
+- **构建链加固**：打包前校验签名身份，指纹不符直接拒绝出包；签名后复核成品证书，防止 apksigner 静默回退
+- **新增工具**：一键发版 `tools/ship.sh`、密钥审计 `tools/key_audit.py`（可远程只取签名块验证线上 APK）
+- **文档归档**：签名密钥保管文档与交接清单归档到 `docs/keystore/`
+- **构建日志脱敏**：apksigner 命令行里的口令统一抹成 `pass:***`
+
 ### v2.5.34 · 回退到 v2.5.31 的画面
 
 - **整体回退**：`app/assets` 全部回退到 v2.5.31 的状态 —— 撤销 v2.5.32 引入的猫耳娘立绘（以及后续矢量角色尝试），战场角色与画面回到 v2.5.31 的像素小人版本
@@ -391,8 +400,14 @@ survivor/
 │   ├── gen_manifest.py            # 生成 cloud/manifest.json + game/notice-data.js（版本、公告、历史）
 │   ├── parse_readme_history.py    # 把 README 更新历史解析成 cloud/notice-history.json
 │   ├── release.py                 # 一键发版：升版本 → 打包 → 提交 → Release → 上传 APK
+│   ├── ship.sh                    # 一键链：恢复密钥 → 校验指纹 → 自测 → 打包 → 复核成品
+│   ├── keystore_restore.sh        # 用 KEYSTORE_PASS 解出 debug.keystore
+│   ├── verify_keystore.sh         # 校验 keystore 是否为线上那把（读 signing/expected-key.json）
+│   ├── key_audit.py               # 审计任意 APK(本地/远程) 的签名指纹与覆盖安装范围
+│   ├── make_keystore_doc.py       # 生成《签名密钥保管文档》.docx
 │   └── test_sim.js                # Node 无头回归测试
-└── dist/survivor-2.5.34.apk       # 产物
+├── signing/expected-key.json      # 线上证书指纹唯一事实来源
+└── dist/survivor-2.5.37.apk       # 产物
 ```
 
 ## 🛠 开发者
@@ -404,7 +419,11 @@ survivor/
 - **快速试玩（不装机）**：`python3 -m http.server 4190 -d app/assets`，浏览器开 `http://127.0.0.1:4190/`；`?debug=1` 显示帧率/实体数；`?autotest=1` 自动跑全流程并把结果写到页面标题；`?uitest=1` 自动跑公告面板/历史面板断言（含禁词检查、折叠展开、冷更新下载按钮）并把结果写到页面标题；`?norotate=1` 关掉「请横持手机」竖屏遮罩，方便在桌面浏览器调试。
 - **无头回归**：`node tools/test_sim.js`（ALL PASS 才值得打包）。
 - **发版**：`python3 tools/release.py --add "..." --fix "..."`（自动升版本、打包、上传、发公告）。
-- **只打包**：`python3 tools/build_apk.py`（需要 `/root/projects/.sdk` 下的 JDK 17 与 android-sdk；打包前会校验公告版本一致）。
+- **只打包**：`python3 tools/build_apk.py`（需要 `/root/projects/.sdk` 下的 JDK 17 与 android-sdk；打包前会校验公告版本一致；**缺少 `debug.keystore` 直接拒绝出包**，不再现场生成新钥匙）。
+- **覆盖更新一条链**（推荐）：`KEYSTORE_PASS=*** ./tools/ship.sh --smoke` —— 恢复密钥 → 校验指纹 → 无头自测 → 打包 → 复核成品证书 → 打印 SHA-256。
+- **发布**：`KEYSTORE_PASS=*** GITHUB_TOKEN=*** ./tools/ship.sh --publish --add "..." --fix "..."`。
+- **验签名身份**：`python3 tools/key_audit.py dist/*.apk`（本地）或给 Release 直链（只按 HTTP Range 取签名块，不下载整包）。
+- **密钥交接**：见 `docs/keystore/签名密钥保管文档.md`（.docx 由 `tools/make_keystore_doc.py` 生成）。
 - **改公告**：直接改 `cloud/manifest.json` 的 `notice` 后在云端提交即可热更新，不需要发版；历史版本改 `cloud/notice-history.json`。
 - **校验产物**：`apkanalyzer apk summary` + `apksigner verify --verbose`（JDK 见上）。
 
