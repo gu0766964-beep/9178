@@ -233,9 +233,30 @@
         return '每秒 ' + Math.round(d.dps) + ' 伤害 · 射程 ' + Math.round(d.len) + ' · 每 3.6s 一次'
       },
     },
+    moon: {
+      key: 'moon',
+      name: '月轮',
+      tag: '回旋',
+      desc: '掷出旋转月轮，飞出后折返，往返各切割一次',
+      max: 8,
+      stat: function (l) {
+        return {
+          dmg: 17 + 4.6 * (l - 1),
+          cd: Math.max(0.95, 1.95 - 0.1 * (l - 1)),
+          count: 1 + Math.floor(l / 3),
+          speed: 540,
+          outTime: 0.52 + 0.02 * Math.min(l, 8),
+          spread: 0.3,
+        }
+      },
+      line: function (l) {
+        var d = this.stat(l)
+        return '伤害 ' + Math.round(d.dmg) + '（往返各一次）· 月轮 ' + d.count + ' · 冷却 ' + d.cd.toFixed(2) + 's'
+      },
+    },
   }
 
-  var WEAPON_ORDER = ['knife', 'orbit', 'bolt', 'aura', 'missile', 'nova', 'shard', 'chain', 'rain', 'laser']
+  var WEAPON_ORDER = ['knife', 'orbit', 'bolt', 'aura', 'missile', 'nova', 'shard', 'chain', 'rain', 'laser', 'moon']
 
   /* ------------------------------------------------------------------ *
    * 被动表
@@ -1165,6 +1186,25 @@
     })
   }
 
+  function fireMoon(s) {
+    var w = s.weapons.moon
+    var st = WEAPONS.moon.stat(w.level)
+    var p = s.player
+    var target = nearestEnemy(s, p.x, p.y, 1300)
+    if (!target) return
+    var baseA = Math.atan2(target.y - p.y, target.x - p.x)
+    for (var i = 0; i < st.count; i++) {
+      var off = (i - (st.count - 1) / 2) * st.spread
+      var a = baseA + off
+      s.bullets.push({
+        kind: 'moon', x: p.x, y: p.y,
+        vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed,
+        r: 13, dmg: st.dmg, pierce: 999, life: 4, hits: [], angle: a,
+        boomerang: true, phase: 'out', age: 0, outTime: st.outTime, speed: st.speed,
+      })
+    }
+  }
+
   function canFire(s, manualW) {
     // 自动模式：所有武器自动开火。
     // 手动模式：只有飞刀（manual:true）需要按住攻击键，其余技能保留自动攻击。
@@ -1266,6 +1306,12 @@
       wl.timer -= dt
       if (shootAuto && wl.timer <= 0) { wl.timer = stl.cd * p.cdMul; fireLaser(s) }
     }
+    if (s.weapons.moon) {
+      var wmn = s.weapons.moon
+      var stmn = WEAPONS.moon.stat(wmn.level)
+      wmn.timer -= dt
+      if (shootAuto && wmn.timer <= 0) { wmn.timer = stmn.cd * p.cdMul; fireMoon(s) }
+    }
   }
 
   /* ------------------------------------------------------------------ *
@@ -1276,6 +1322,33 @@
     for (var i = 0; i < bs.length; i++) {
       var b = bs[i]
       b.life -= dt
+      if (b.boomerang) {
+        b.age += dt
+        b.angle += dt * 16
+        if (b.phase === 'out' && b.age >= b.outTime) {
+          // 折返：清空命中记录，返程可对同一敌人再切一次
+          b.phase = 'back'
+          b.hits.length = 0
+        }
+        if (b.phase === 'back') {
+          var mdx = s.player.x - b.x
+          var mdy = s.player.y - b.y
+          var md = Math.hypot(mdx, mdy)
+          if (md < 30) { b.life = 0 }
+          else {
+            // 返程加速追手，玩家走位可改变切割路线
+            var rsp = b.speed * 1.18
+            b.vx = (mdx / md) * rsp
+            b.vy = (mdy / md) * rsp
+          }
+        } else {
+          // 去程末段减速，营造回旋镖的滞空感
+          var damp = Math.max(0.35, 1 - (b.age / b.outTime) * 0.55)
+          var curSp = Math.hypot(b.vx, b.vy)
+          var wantSp = b.speed * damp
+          if (curSp > 0.01) { b.vx *= wantSp / curSp; b.vy *= wantSp / curSp }
+        }
+      }
       if (b.homing) {
         var target = null
         var es = s.enemies
@@ -1306,14 +1379,14 @@
       }
       b.x += b.vx * dt
       b.y += b.vy * dt
-      if (b.kind !== 'missile') b.angle = Math.atan2(b.vy, b.vx)
+      if (b.kind !== 'missile' && !b.boomerang) b.angle = Math.atan2(b.vy, b.vx)
 
       // 命中检测
       var hit = false
       var bx = b.x
       var by = b.y
       var self = b
-      forEachNear(s, bx, by, 24, function (e) {
+      forEachNear(s, bx, by, Math.max(24, self.r + 44), function (e) {
         if (self.life <= 0 || self.pierce <= 0) return
         if (e.hp <= 0) return
         var dx = e.x - self.x

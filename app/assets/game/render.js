@@ -200,6 +200,28 @@
         ctx.beginPath()
         ctx.arc(bl.x, bl.y, 5.2, 0, Math.PI * 2)
         ctx.fill()
+      } else if (bl.kind === 'moon') {
+        // 月轮：旋转的银紫月牙刃 + 残影光晕，返程时更亮
+        ctx.globalAlpha = bl.phase === 'back' ? 0.55 : 0.38
+        ctx.drawImage(this.glow.purple || this.glow.gold, bl.x - 26, bl.y - 26, 52, 52)
+        ctx.globalAlpha = 1
+        ctx.save()
+        ctx.translate(bl.x, bl.y)
+        ctx.rotate(bl.angle || 0)
+        ctx.shadowColor = 'rgba(190,150,255,0.9)'
+        ctx.shadowBlur = 10
+        ctx.fillStyle = '#e9dcff'
+        ctx.beginPath()
+        ctx.arc(0, 0, 14, Math.PI * 0.32, Math.PI * 1.68)
+        ctx.arc(6.5, 0, 11.5, Math.PI * 1.62, Math.PI * 0.38, true)
+        ctx.closePath()
+        ctx.fill()
+        ctx.shadowBlur = 0
+        ctx.fillStyle = 'rgba(255,255,255,0.9)'
+        ctx.beginPath()
+        ctx.arc(-9, -6, 2.2, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
       } else if (bl.kind === 'shard') {
         // 碎冰：半透明菱形冰晶，尾迹更细长
         ctx.save()

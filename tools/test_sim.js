@@ -132,5 +132,42 @@ check(bestFlee.survived > 150, '逃逸机器人最好成绩 > 150s（' + bestFle
 check(Math.max.apply(null, fleeResults.map(function (r) { return r.kills })) > 150, '逃逸机器人击杀 > 150')
 check(Math.max.apply(null, fleeResults.map(function (r) { return r.level })) >= 3, '逃逸机器人能升到 3 级以上（拾取范围改为 50 后早期升级变慢，' + lvls + '）')
 
+console.log('--- 5) 新武器「月轮」往返切割 ---')
+;(function () {
+  var s = Sim.create({ seed: 4242, view: { w: 420, h: 820 } })
+  s.weapons = { moon: { level: 1, timer: 0 } }
+  s.weaponOrder = ['moon']
+  s.waveActive = true // 阻止刷怪干扰
+  s.spawnQueue = []
+  var dummy = {
+    id: 999001, type: 'slime', x: 150, y: 0, hp: 100000, maxHp: 100000, r: 14,
+    speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+    kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+    kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+    dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0,
+  }
+  s.enemies.push(dummy)
+  var hpStart = dummy.hp
+  var hpAtTurn = null
+  var sawMoon = false
+  var caught = false
+  for (var i = 0; i < 60 * 4; i++) {
+    Sim.step(s, 1 / 60, { x: 0, y: 0 })
+    var m = null
+    for (var j = 0; j < s.bullets.length; j++) if (s.bullets[j].kind === 'moon') m = s.bullets[j]
+    if (m) {
+      sawMoon = true
+      if (m.phase === 'back' && hpAtTurn === null) hpAtTurn = dummy.hp
+    } else if (sawMoon && hpAtTurn !== null) { caught = true; break }
+    if (s.pending > 0) { s.pending = 0; s.paused = false }
+  }
+  check(Sim.WEAPON_ORDER.indexOf('moon') >= 0, '月轮已进入武器池')
+  check(sawMoon, '月轮能正常掷出')
+  check(hpAtTurn !== null && hpAtTurn < hpStart, '月轮去程命中造成伤害（' + Math.round(hpStart - (hpAtTurn || hpStart)) + '）')
+  check(caught, '月轮折返后被接回并消失')
+  check(dummy.hp < (hpAtTurn || hpStart), '月轮返程对同一敌人再切一次（返程伤害 ' + Math.round((hpAtTurn || hpStart) - dummy.hp) + '）')
+  check(Sim.WEAPONS.moon.stat(8).count > Sim.WEAPONS.moon.stat(1).count, '月轮升级增加数量')
+})()
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)
