@@ -519,6 +519,59 @@
     }
   }
 
+  /* 敌人/Boss 手绘建模 v3（明亮配色，透明底 PNG 内嵌 data URI）；未加载完时用下方 Canvas 版兜底 */
+  var ENEMY_SPRITES = {}
+  ;['slime', 'runner', 'brute', 'elite', 'scorpion', 'bat', 'healer', 'bomber',
+    'boss-king', 'boss-mage', 'boss-cannon', 'boss-wraith',
+    'boss-titan', 'boss-plague', 'boss-brood', 'boss-storm'].forEach(function (id) {
+    var img = new Image()
+    img.src = (root.MOW_ENEMIES && root.MOW_ENEMIES[id]) || ''
+    ENEMY_SPRITES[id] = img
+  })
+
+  function drawPaintedEnemy(ctx, s, e, time) {
+    var id = e.type === 'boss' ? 'boss-' + (e.kind || 'king') : e.type
+    var img = ENEMY_SPRITES[id]
+    if (!img || !img.complete || !img.naturalWidth) return false
+    var r = e.r
+    var boss = e.type === 'boss'
+    // 尺寸：按碰撞半径放大，Boss 更具压迫感；宽高比保持原图
+    var H = r * (boss ? 3.1 : e.type === 'elite' || e.type === 'healer' ? 2.9 : 2.7)
+    var W = H * img.naturalWidth / img.naturalHeight
+    // 动态：呼吸浮动 + 朝玩家方向微倾；特殊状态各有演出
+    var bob = Math.sin(time * (e.type === 'bat' ? 9 : 5) + e.wob) * r * (e.type === 'bat' || e.type === 'elite' ? 0.14 : 0.06)
+    var squash = 1 + Math.sin(time * 6 + e.wob) * (e.type === 'slime' ? 0.07 : 0.02)
+    if (e.type === 'bomber' && e.atkCd <= 0) squash *= 1 + 0.09 * Math.sin(time * 16 + e.wob) // 自爆前红胀脉动
+    var face = s.player.x >= e.x ? 1 : -1
+    ctx.save()
+    if (e.type === 'wraith' || (boss && e.kind === 'wraith')) ctx.globalAlpha = e.tele > 0 ? 0.3 : 0.95
+    if (e.healFlash > 0) { // 女巫医治疗光环
+      ctx.strokeStyle = 'rgba(120,255,150,' + (0.5 + 0.4 * Math.sin(time * 16)) + ')'
+      ctx.lineWidth = 3
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2); ctx.stroke()
+    }
+    ctx.translate(0, r * 0.92 + bob)
+    ctx.scale(face / squash, squash)
+    if (e.flash > 0) { try { ctx.filter = 'brightness(2.1) saturate(0.35)' } catch (err) {} }
+    else if (e.type === 'bomber' && e.atkCd <= 0) { try { ctx.filter = 'brightness(1.25) saturate(1.5)' } catch (err) {} }
+    ctx.shadowColor = 'rgba(255,250,235,0.55)'
+    ctx.shadowBlur = boss ? 9 : 5
+    ctx.drawImage(img, -W / 2, -H, W, H)
+    ctx.restore()
+    // Boss 名牌（与旧版一致的位置与配色）
+    if (e.bossName) {
+      ctx.font = '700 ' + Math.max(10, Math.round(r * 0.3)) + 'px sans-serif'
+      ctx.textAlign = 'center'
+      ctx.lineWidth = 3
+      ctx.strokeStyle = 'rgba(0,0,0,0.7)'
+      ctx.fillStyle = e.color || '#ff4d6d'
+      var nm = e.bossName + (e.waveTag || '') + ' Lv.' + (e.lv || 1)
+      ctx.strokeText(nm, 0, -r * 1.55 - 14)
+      ctx.fillText(nm, 0, -r * 1.55 - 14)
+    }
+    return true
+  }
+
   Renderer.prototype.drawEnemy = function (ctx, s, e, time) {
     var r = e.r
     var lod = this._lod || 0
@@ -555,6 +608,8 @@
       }
     }
 
+    var painted = drawPaintedEnemy(ctx, s, e, time)
+    if (!painted) {
     if (e.type === 'runner') {
       // 六足快走虫：椭圆身体 + 细腿 + 触角（敌人多了 LOD 降级）
       ctx.strokeStyle = dark
@@ -1126,6 +1181,8 @@
       ctx.arc(r * 0.3, -r * 0.08, eyeR, 0, Math.PI * 2)
       ctx.fill()
     }
+
+    } // end Canvas 兜底
 
     // 精英/BOSS 外圈
     if (e.type === 'elite' || e.type === 'boss') {

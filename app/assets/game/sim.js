@@ -287,7 +287,7 @@
     slime: { key: 'slime', name: '史莱姆', hp: 11, speed: 46, dmg: 8, r: 12, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c', unlock: 0 },
     runner: { key: 'runner', name: '疾走虫', hp: 8, speed: 104, dmg: 6, r: 9, xp: 2, tier: 'normal', color: '#f7c948', dark: '#8a6a11', unlock: 22 },
     brute: { key: 'brute', name: '重甲兽', hp: 52, speed: 36, dmg: 16, r: 20, xp: 4, tier: 'normal', color: '#e0654a', dark: '#7a2a1c', unlock: 55 },
-    elite: { key: 'elite', name: '幻晶精英', hp: 170, speed: 44, dmg: 22, r: 26, xp: 14, tier: 'elite', color: '#c86bff', dark: '#5a1f86', unlock: 75 },
+    elite: { key: 'elite', name: '幻晶精英', hp: 170, speed: 44, dmg: 22, r: 26, xp: 14, tier: 'elite', color: '#5b8cff', dark: '#1e3a8c', unlock: 75 },
     boss: { key: 'boss', name: '巨型收割者', hp: 950, speed: 32, dmg: 30, r: 42, xp: 60, tier: 'boss', color: '#ff4d6d', dark: '#6d0f24', unlock: 90 },
     // —— v2.4 新增怪物（各自带不同行为） ——
     scorpion: { key: 'scorpion', name: '毒尾蝎', hp: 16, speed: 52, dmg: 6, r: 11, xp: 2, tier: 'normal', color: '#c9a13b', dark: '#5c4716', poison: true, unlock: 0 },
