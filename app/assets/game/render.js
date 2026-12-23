@@ -1188,7 +1188,7 @@
     mage: {
       hair: '#b79cff', hairDark: '#7c55d6', hairLight: '#e4d7ff', eye: '#7b3fe4',
       outfit: '#7c55d6', outfitDark: '#4b2a8f', trim: '#f3ecff', accent: '#ffd166',
-      stocking: '#2e2148', shoe: '#3a2566', hairStyle: 'long', weapon: 'wand'
+      stocking: '#ffffff', shoe: '#7c55d6', hairStyle: 'long', weapon: 'wand'
     },
     guardian: {
       hair: '#6fc3ff', hairDark: '#2f7fc9', hairLight: '#c9ecff', eye: '#1677c9',
@@ -1197,8 +1197,8 @@
     },
     assassin: {
       hair: '#ff8fab', hairDark: '#d64f74', hairLight: '#ffd0dc', eye: '#d63a5f',
-      outfit: '#4a2438', outfitDark: '#2c1624', trim: '#ffb3c6', accent: '#ff5f7a',
-      stocking: '#2c1624', shoe: '#1d0f18', hairStyle: 'bob', weapon: 'kunai'
+      outfit: '#ff9eb8', outfitDark: '#e56b8c', trim: '#fff0f4', accent: '#8a5fc0',
+      stocking: '#fff0f4', shoe: '#8a5fc0', hairStyle: 'bob', weapon: 'kunai'
     },
     hunter: {
       hair: '#ffd166', hairDark: '#e09a2b', hairLight: '#ffedb3', eye: '#c97b12',
@@ -1672,6 +1672,9 @@
     ctx.rotate(tilt * face)
     ctx.scale(face, squash)
     if (o.hurt) { try { ctx.filter = 'brightness(1.55) saturate(0.55)' } catch (e) {} }
+    // 柔和白色描边光晕，衬托明亮配色、与背景拉开层次
+    ctx.shadowColor = 'rgba(255,250,235,0.85)'
+    ctx.shadowBlur = 5
     if (useSheet) {
       var frame
       if (attacking) frame = o.attackT > 0.34 * 0.55 ? 4 : 5 // 蓄力 -> 挥砍
@@ -1697,15 +1700,16 @@
     ctx.save()
     ctx.translate(p.x, p.y)
 
-    // 阴影
-    ctx.fillStyle = 'rgba(0,0,0,0.4)'
+    // 阴影（柔和，避免压暗新立绘）
+    ctx.fillStyle = 'rgba(20,10,40,0.32)'
     ctx.beginPath()
     ctx.ellipse(0, R * 1.42, R * 0.92, R * 0.34, 0, 0, Math.PI * 2)
     ctx.fill()
 
-    // 光环
-    ctx.globalAlpha = 0.5
-    ctx.drawImage(this.glow.green, -38, -38, 76, 76)
+    // 光环：按职业主色，让明亮新角色在暗色战场里醒目
+    var JOB_GLOW = { ranger: 'green', mage: 'purple', guardian: 'cyan', assassin: 'red', hunter: 'gold' }
+    ctx.globalAlpha = 0.55
+    ctx.drawImage(this.glow[JOB_GLOW[s.job] || 'green'], -40, -40, 80, 80)
     ctx.globalAlpha = 1
 
     // 手动模式的瞄准指示（地面箭头，指向锁定的敌人）
