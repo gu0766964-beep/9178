@@ -349,15 +349,15 @@
 
   /* 玩家职业：每个职业初始武器与属性修正不同；解锁方式 = 初始 / 闯关成就 / 首页金币购买 */
   var CLASSES = {
-    ranger:   { id: 'ranger',   name: '游侠', weapon: 'knife',   hp: 1.00, spd: 1.12, dmg: 0.00, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { cost: 0 }, desc: '移速 +12% · 初始武器 飞刀（手动瞄准）',
+    ranger:   { id: 'ranger',   name: '近战剑士', weapon: 'knife',   hp: 1.00, spd: 1.12, dmg: 0.00, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { cost: 0 }, desc: '移速 +12% · 初始武器 飞刀（手动瞄准）',
       pal: { H: '#14663c', h: '#0d4a2b', C: '#3ddc84', c: '#1d9457' } },
-    mage:     { id: 'mage',     name: '法师', weapon: 'bolt',    hp: 0.90, spd: 1.00, dmg: 0.12, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { wave: 10 }, desc: '伤害 +12% · 血量 −10% · 初始武器 雷击',
+    mage:     { id: 'mage',     name: '魔法师', weapon: 'bolt',    hp: 0.90, spd: 1.00, dmg: 0.12, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { wave: 10 }, desc: '伤害 +12% · 血量 −10% · 初始武器 雷击',
       pal: { H: '#3b1d6e', h: '#2a1249', C: '#a07bff', c: '#6a43c9' } },
-    guardian: { id: 'guardian', name: '守卫', weapon: 'aura',    hp: 1.40, spd: 0.92, dmg: 0.00, pick: 0.00, regen: 0.7, killHeal: 0, unlock: { cost: 600 }, desc: '血量 +40% · 移速 −8% · 每秒回 0.7 血 · 初始武器 灵光',
+    guardian: { id: 'guardian', name: '圣骑士', weapon: 'aura',    hp: 1.40, spd: 0.92, dmg: 0.00, pick: 0.00, regen: 0.7, killHeal: 0, unlock: { cost: 600 }, desc: '血量 +40% · 移速 −8% · 每秒回 0.7 血 · 初始武器 灵光',
       pal: { H: '#173e5e', h: '#0f2c45', C: '#59b8ff', c: '#2a7ec4' } },
-    assassin: { id: 'assassin', name: '刺客', weapon: 'orbit',   hp: 0.90, spd: 1.08, dmg: 0.06, pick: 0.00, regen: 0.0, killHeal: 2, unlock: { kills: 500 }, desc: '移速 +8% · 伤害 +6% · 每次击杀回 2 血 · 初始武器 旋刃',
+    assassin: { id: 'assassin', name: '忍者', weapon: 'orbit',   hp: 0.90, spd: 1.08, dmg: 0.06, pick: 0.00, regen: 0.0, killHeal: 2, unlock: { kills: 500 }, desc: '移速 +8% · 伤害 +6% · 每次击杀回 2 血 · 初始武器 旋刃',
       pal: { H: '#6e1f2e', h: '#4a121e', C: '#ff5f7a', c: '#c93350' } },
-    hunter:   { id: 'hunter',   name: '猎人', weapon: 'missile', hp: 1.00, spd: 1.00, dmg: 0.00, pick: 0.40, regen: 0.0, killHeal: 0, unlock: { cost: 1200 }, desc: '拾取范围 +40% · 初始武器 追踪弹',
+    hunter:   { id: 'hunter',   name: '弓箭手', weapon: 'missile', hp: 1.00, spd: 1.00, dmg: 0.00, pick: 0.40, regen: 0.0, killHeal: 0, unlock: { cost: 1200 }, desc: '拾取范围 +40% · 初始武器 追踪弹',
       pal: { H: '#6e5715', h: '#4e3d0d', C: '#ffce5c', c: '#c99a2e' } },
   }
   var CLASS_ORDER = ['ranger', 'mage', 'guardian', 'assassin', 'hunter']
