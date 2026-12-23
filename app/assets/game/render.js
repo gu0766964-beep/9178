@@ -1151,36 +1151,518 @@
     ctx.restore()
   }
 
-  function playerPal(hurt, jobId) {
-    var classes = root.MowSim && root.MowSim.CLASSES
-    var jp = (classes && jobId && classes[jobId] && classes[jobId].pal) || null
-    return {
-      H: hurt ? '#ff8fa3' : jp ? jp.H : '#14663c',   // 兜帽（职业色）
-      h: hurt ? '#c24a5e' : jp ? jp.h : '#0d4a2b',   // 兜帽暗部
-      S: hurt ? '#ffc9d4' : '#f4cba0',               // 皮肤
-      E: '#17304a',                                  // 眼睛
-      C: hurt ? '#ff9fb0' : jp ? jp.C : '#3ddc84',   // 外套亮面（职业色）
-      c: hurt ? '#c95568' : jp ? jp.c : '#1d9457',   // 外套暗面
-      B: '#1b2436',                                  // 靴子
+  /* ============================================================
+     Q 版二次元少女（原神式精致 2D 立绘风，原创造型）
+     5 个职业各一套发型 / 配色 / 服饰 / 武器，纯 Canvas 矢量绘制，
+     无图片资源依赖，冷更新打包不增体积。
+     坐标系：原点在角色中心，脚底约 y=+19，头顶约 y=-30。
+     ============================================================ */
+  var ANIME_STYLES = {
+    ranger: {
+      hair: '#5fd6a4', hairDark: '#2f9e73', hairLight: '#b8f4d8', eye: '#0f9d6c',
+      outfit: '#2fae72', outfitDark: '#177a4c', trim: '#fff6df', accent: '#ffd166',
+      stocking: '#ffffff', shoe: '#5b3a24', hairStyle: 'long', weapon: 'knife'
+    },
+    mage: {
+      hair: '#b79cff', hairDark: '#7c55d6', hairLight: '#e4d7ff', eye: '#7b3fe4',
+      outfit: '#7c55d6', outfitDark: '#4b2a8f', trim: '#f3ecff', accent: '#ffd166',
+      stocking: '#2e2148', shoe: '#3a2566', hairStyle: 'long', weapon: 'wand'
+    },
+    guardian: {
+      hair: '#6fc3ff', hairDark: '#2f7fc9', hairLight: '#c9ecff', eye: '#1677c9',
+      outfit: '#3d8fd1', outfitDark: '#1f5c8f', trim: '#eef7ff', accent: '#ffd166',
+      stocking: '#ffffff', shoe: '#274b6b', hairStyle: 'ponytail', weapon: 'shield'
+    },
+    assassin: {
+      hair: '#ff8fab', hairDark: '#d64f74', hairLight: '#ffd0dc', eye: '#d63a5f',
+      outfit: '#4a2438', outfitDark: '#2c1624', trim: '#ffb3c6', accent: '#ff5f7a',
+      stocking: '#2c1624', shoe: '#1d0f18', hairStyle: 'bob', weapon: 'kunai'
+    },
+    hunter: {
+      hair: '#ffd166', hairDark: '#e09a2b', hairLight: '#ffedb3', eye: '#c97b12',
+      outfit: '#e8a13a', outfitDark: '#9c6414', trim: '#fff3d6', accent: '#7a4a1f',
+      stocking: '#ffffff', shoe: '#6b421f', hairStyle: 'twintails', weapon: 'crossbow'
+    }
+  }
+  var OUTLINE = 'rgba(38,26,54,0.88)'
+
+  function aShape(ctx, fill, build, lineWidth) {
+    ctx.beginPath()
+    build(ctx)
+    ctx.closePath()
+    if (fill) { ctx.fillStyle = fill; ctx.fill() }
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = lineWidth || 1.35
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+    ctx.stroke()
+  }
+  function aEll(ctx, x, y, rx, ry, fill, rot, noStroke) {
+    ctx.beginPath()
+    ctx.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2)
+    if (fill) { ctx.fillStyle = fill; ctx.fill() }
+    if (!noStroke) {
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.25; ctx.stroke()
+    }
+  }
+  function aPoly(ctx, pts, fill) {
+    aShape(ctx, fill, function (c) {
+      c.moveTo(pts[0][0], pts[0][1])
+      for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1])
+    })
+  }
+  function aLimb(ctx, x1, y1, x2, y2, width, color) {
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = width + 2.2
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+    ctx.strokeStyle = color; ctx.lineWidth = width
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke()
+  }
+  function aStar(ctx, x, y, r, fill, rot) {
+    aShape(ctx, fill, function (c) {
+      for (var i = 0; i < 10; i++) {
+        var rad = i % 2 ? r * 0.45 : r
+        var a = (rot || -Math.PI / 2) + i * Math.PI / 5
+        var px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py)
+      }
+    }, 1.1)
+  }
+  function aLine(ctx, pts, color, width) {
+    ctx.strokeStyle = color; ctx.lineWidth = width || 1.2
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+    ctx.beginPath()
+    ctx.moveTo(pts[0][0], pts[0][1])
+    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
+    ctx.stroke()
+  }
+
+  function drawBackHair(ctx, st, sway) {
+    if (st.hairStyle === 'long') {
+      aShape(ctx, st.hairDark, function (c) {
+        c.moveTo(-12.5, -25)
+        c.bezierCurveTo(-17, -16, -16.5, 2, -14 + sway, 11)
+        c.lineTo(-9 + sway, 7); c.lineTo(-5 + sway, 13); c.lineTo(-1 + sway, 8)
+        c.lineTo(3 + sway, 13); c.lineTo(7 + sway, 7); c.lineTo(11 + sway, 12)
+        c.lineTo(14.5 + sway, 10)
+        c.bezierCurveTo(16.5, 0, 16.5, -16, 12.5, -25)
+        c.bezierCurveTo(6, -31, -6, -31, -12.5, -25)
+      })
+      aLine(ctx, [[-11, -18], [-12, -2], [-10.5 + sway, 8]], st.hair, 2.4)
+      aLine(ctx, [[11, -18], [12, -2], [10.5 + sway, 8]], st.hair, 2.4)
+    } else if (st.hairStyle === 'ponytail') {
+      // 高马尾（向后飘）
+      aShape(ctx, st.hairDark, function (c) {
+        c.moveTo(6, -30)
+        c.bezierCurveTo(18, -32, 24 + sway, -20, 22.5 + sway, -5)
+        c.bezierCurveTo(21.5 + sway, 4, 18 + sway, 11, 15 + sway, 14.5)
+        c.bezierCurveTo(16 + sway, 2, 14.5, -9, 10, -19)
+        c.bezierCurveTo(7, -24, 4.5, -27, 6, -30)
+      })
+      aLine(ctx, [[13, -25], [19 + sway, -13], [17 + sway, 4]], st.hair, 3)
+      aShape(ctx, st.hairDark, function (c) {
+        c.moveTo(-12.5, -25)
+        c.bezierCurveTo(-15, -14, -14, -4, -12, 2)
+        c.lineTo(-8, -2); c.lineTo(-5, 3); c.lineTo(-2, -2)
+        c.lineTo(2, 3); c.lineTo(6, -2); c.lineTo(10, 2)
+        c.bezierCurveTo(13, -6, 13.5, -17, 12, -25)
+        c.bezierCurveTo(5, -31, -6, -31, -12.5, -25)
+      })
+    } else if (st.hairStyle === 'bob') {
+      aShape(ctx, st.hairDark, function (c) {
+        c.moveTo(-13, -24)
+        c.bezierCurveTo(-16.5, -13, -15.5, -3, -12.5, 2)
+        c.lineTo(-8, -2); c.lineTo(-4, 2.5); c.lineTo(0, -2)
+        c.lineTo(4, 2.5); c.lineTo(8, -2); c.lineTo(12.5, 2)
+        c.bezierCurveTo(15.5, -4, 16, -14, 13, -24)
+        c.bezierCurveTo(6, -31, -6, -31, -13, -24)
+      })
+      // 侧边小辫
+      aShape(ctx, st.hair, function (c) {
+        c.moveTo(11, -16)
+        c.bezierCurveTo(17 + sway, -10, 17.5 + sway, 0, 14.5 + sway, 8)
+        c.lineTo(11.5 + sway, 4)
+        c.bezierCurveTo(13, -4, 12, -10, 9.5, -14)
+      })
+    } else if (st.hairStyle === 'twintails') {
+      ;[-1, 1].forEach(function (side) {
+        var s = sway * side
+        aShape(ctx, st.hairDark, function (c) {
+          c.moveTo(side * 10, -27)
+          c.bezierCurveTo(side * 19, -24, side * (20 + s), -8, side * (17 + s), 5)
+          c.lineTo(side * (13.5 + s), 10)
+          c.lineTo(side * (12 + s), 2)
+          c.bezierCurveTo(side * 13, -8, side * 11, -18, side * 8, -24)
+        })
+        aLine(ctx, [[side * 14, -20], [side * (16.5 + s), -6], [side * (15 + s), 5]], st.hair, 2.6)
+      })
     }
   }
 
-  /* 像素小人：12 列 × 13 行，顶部位图共用，腿部两帧走路动画 */
-  var PLAYER_TOP = [
-    '....HHHH....',
-    '...HhhhhH...',
-    '...HSSSSH...',
-    '...HSEESH...',
-    '....SSSS....',
-    '..CCCCCCCC..',
-    '.CCccccccCC.',
-    '.CCCCCCCCCC.',
-    '..CCCCCCCC..',
-  ]
-  var PLAYER_LEGS = [
-    ['...C....C...', '...C....C...', '...B....B...'],
-    ['....C..C....', '....C..C....', '....B..B....'],
-  ]
+  function drawWeapon(ctx, st, face, aim, hurt) {
+    var hx = face * 12, hy = 3
+    if (st.weapon === 'shield') {
+      // 守卫：小剑沿瞄准方向 + 大盾护在身前
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(aim)
+      aPoly(ctx, [[2, -1.6], [15, -1.1], [18.5, 0], [15, 1.1], [2, 1.6]], '#eaf6ff')
+      aPoly(ctx, [[-2.5, -1.2], [2.5, -1.2], [2.5, 1.2], [-2.5, 1.2]], '#8a5a2b')
+      ctx.restore()
+      aShape(ctx, '#d9ecfa', function (c) {
+        c.moveTo(face * 9, -6)
+        c.lineTo(face * 18, -4.5)
+        c.bezierCurveTo(face * 18.5, 3, face * 15, 9, face * 12.5, 12)
+        c.bezierCurveTo(face * 10, 9, face * 8.5, 3, face * 9, -6)
+      })
+      aShape(ctx, st.outfit, function (c) {
+        c.moveTo(face * 11, -3.8)
+        c.lineTo(face * 16.2, -2.8)
+        c.bezierCurveTo(face * 16.4, 2.5, face * 14.2, 6.8, face * 12.6, 8.8)
+        c.bezierCurveTo(face * 11.2, 6.5, face * 10.6, 2, face * 11, -3.8)
+      }, 1)
+      aStar(ctx, face * 13.4, 1.5, 2.6, st.accent)
+      return
+    }
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(aim)
+    if (st.weapon === 'knife') {
+      aPoly(ctx, [[3, -2], [14, -1.4], [18, 0.6], [13.5, 2.2], [3, 1.8]], '#eaf6ff')
+      aLine(ctx, [[5, 0.4], [14.5, 0.2]], '#9fc6dd', 1.1)
+      aPoly(ctx, [[-3, -1.5], [3.4, -1.5], [3.4, 1.5], [-3, 1.5]], '#6b421f')
+      aEll(ctx, 3.6, 0, 1.1, 2.6, st.accent)
+    } else if (st.weapon === 'wand') {
+      aLimb(ctx, -3, 0, 13, 0, 2.2, '#6b421f')
+      ctx.save()
+      ctx.globalAlpha = 0.55
+      aEll(ctx, 16.5, 0, 6.5, 6.5, 'rgba(190,150,255,0.55)', 0, true)
+      ctx.restore()
+      aStar(ctx, 16.5, 0, 5.2, '#ffd166')
+      aEll(ctx, 16.5, 0, 1.5, 1.5, '#fff3c4', 0, true)
+    } else if (st.weapon === 'kunai') {
+      aPoly(ctx, [[4, -2.6], [15, 0], [4, 2.6], [6.5, 0]], '#eaf6ff')
+      aPoly(ctx, [[-1, -1.3], [4.5, -1.3], [4.5, 1.3], [-1, 1.3]], '#3a2432')
+      ctx.beginPath(); ctx.arc(-3.4, 0, 2.4, 0, Math.PI * 2)
+      ctx.strokeStyle = st.accent; ctx.lineWidth = 1.6; ctx.stroke()
+    } else if (st.weapon === 'crossbow') {
+      aPoly(ctx, [[-4, -1.8], [13, -1.2], [15, 0], [13, 1.6], [-4, 2.2]], '#8a5a2b')
+      ctx.strokeStyle = '#5b3a24'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'
+      ctx.beginPath(); ctx.arc(6.5, 0, 8.5, -1.15, 1.15); ctx.stroke()
+      aLine(ctx, [[10.3, -7.8], [6.5, 0], [10.3, 7.8]], 'rgba(255,246,223,0.9)', 1)
+      aLimb(ctx, 4, 0, 17, 0, 1.4, '#eaf6ff')
+      aPoly(ctx, [[15, -1.8], [19, 0], [15, 1.8]], st.accent)
+    }
+    ctx.restore()
+    if (hurt) { /* 受击闪烁由外层 blink 处理 */ }
+  }
+
+  function drawAnimeGirl(ctx, jobId, o) {
+    o = o || {}
+    var st = ANIME_STYLES[jobId] || ANIME_STYLES.ranger
+    var face = o.face >= 0 ? 1 : -1
+    var moving = !!o.moving
+    var phase = o.walkPhase || 0
+    var swing = moving ? Math.sin(phase) : 0
+    var bob = moving ? -Math.abs(Math.cos(phase)) * 1.6 : Math.sin((o.time || 0) * 2.2) * 0.45
+    var sway = moving ? Math.sin(phase) * 1.8 : Math.sin((o.time || 0) * 1.7) * 0.7
+    var skin = o.hurt ? '#ffd3da' : '#ffe3d0'
+    var skinShade = o.hurt ? '#ffb3c0' : '#f7c9a8'
+
+    ctx.save()
+    ctx.translate(0, bob)
+    ctx.scale(face, 1) // 朝左时整体镜像，武器角度在下方单独修正
+    // 镜像后瞄准角需要换算：x 轴翻转 => angle' = PI - angle
+    var aim = face >= 0 ? (o.aim || 0) : Math.PI - (o.aim || 0)
+
+    drawBackHair(ctx, st, sway)
+
+    // 腿（走路摆动 + 抬脚）
+    var liftL = moving ? Math.max(0, Math.cos(phase)) * 2.4 : 0
+    var liftR = moving ? Math.max(0, -Math.cos(phase)) * 2.4 : 0
+    var footL = { x: -4.6 + swing * 3.6, y: 18.6 - liftL }
+    var footR = { x: 4.6 - swing * 3.6, y: 18.6 - liftR }
+    aLimb(ctx, -3.8, 10, footL.x, footL.y - 1.5, 4.6, st.stocking)
+    aLimb(ctx, 3.8, 10, footR.x, footR.y - 1.5, 4.6, st.stocking)
+    // 鞋 / 短靴
+    ;[footL, footR].forEach(function (f) {
+      aShape(ctx, st.shoe, function (c) {
+        c.moveTo(f.x - 3.4, f.y - 2.6)
+        c.lineTo(f.x + 2.2, f.y - 2.6)
+        c.bezierCurveTo(f.x + 5, f.y - 2.2, f.x + 5.4, f.y + 0.6, f.x + 3.6, f.y + 1.1)
+        c.lineTo(f.x - 3.4, f.y + 1.1)
+      }, 1.15)
+      aEll(ctx, f.x + 0.4, f.y - 2.4, 2.7, 1.1, st.accent, 0, true)
+    })
+
+    // 后臂
+    aLimb(ctx, -7.5, -3, -11.5, 4.5 - swing * 2.4, 4.2, skin)
+    aEll(ctx, -8, -3.6, 4.4, 3.6, st.outfit, -0.5) // 泡泡袖
+    aEll(ctx, -11.5, 4.5 - swing * 2.4, 2.1, 2.1, skin)
+
+    // 裙子（带褶皱与裙边）
+    aShape(ctx, st.outfitDark, function (c) {
+      c.moveTo(-7.5, 3.5); c.lineTo(7.5, 3.5)
+      c.lineTo(13, 12.5); c.lineTo(8, 14.6); c.lineTo(4, 12.6)
+      c.lineTo(0, 15); c.lineTo(-4, 12.6); c.lineTo(-8, 14.6); c.lineTo(-13, 12.5)
+    })
+    aLine(ctx, [[-5, 5], [-7.5, 12]], 'rgba(255,255,255,0.35)', 1.3)
+    aLine(ctx, [[0, 5], [0, 13]], 'rgba(255,255,255,0.35)', 1.3)
+    aLine(ctx, [[5, 5], [7.5, 12]], 'rgba(255,255,255,0.35)', 1.3)
+    aShape(ctx, st.trim, function (c) {
+      c.moveTo(-12.2, 11.4); c.lineTo(12.2, 11.4); c.lineTo(13, 12.5)
+      c.lineTo(8, 14.6); c.lineTo(4, 12.6); c.lineTo(0, 15)
+      c.lineTo(-4, 12.6); c.lineTo(-8, 14.6); c.lineTo(-13, 12.5)
+    }, 0.9)
+
+    // 躯干 / 上衣
+    aShape(ctx, st.outfit, function (c) {
+      c.moveTo(-7, -5.5)
+      c.bezierCurveTo(-7.8, 0, -7.8, 3, -7.5, 5)
+      c.lineTo(7.5, 5)
+      c.bezierCurveTo(7.8, 3, 7.8, 0, 7, -5.5)
+      c.bezierCurveTo(3.5, -7.2, -3.5, -7.2, -7, -5.5)
+    })
+    // 胸前白衬 / 领口
+    aShape(ctx, st.trim, function (c) {
+      c.moveTo(-4.6, -6.2); c.lineTo(4.6, -6.2); c.lineTo(0, 1.8)
+    }, 1)
+    if (jobId === 'guardian') {
+      // 银甲胸甲
+      aShape(ctx, '#d9ecfa', function (c) {
+        c.moveTo(-6.4, -5); c.lineTo(6.4, -5)
+        c.bezierCurveTo(6.8, 0, 5.5, 3.4, 0, 5.2)
+        c.bezierCurveTo(-5.5, 3.4, -6.8, 0, -6.4, -5)
+      }, 1.1)
+      aLine(ctx, [[0, -4.6], [0, 4.4]], '#8fb8d9', 1.4)
+    }
+    // 腰带 + 元素宝石（神之眼式点缀）
+    aPoly(ctx, [[-7.6, 3.2], [7.6, 3.2], [7.6, 5.4], [-7.6, 5.4]], st.accent === '#ffd166' ? '#8a5a2b' : st.outfitDark)
+    aEll(ctx, 0, 4.3, 2.2, 2.2, '#ffd166')
+    aEll(ctx, 0, -2.6, 2.5, 2.9, st.outfitDark)
+    aEll(ctx, 0, -2.6, 1.7, 2.1, st.eye, 0, true)
+    aEll(ctx, -0.6, -3.4, 0.55, 0.8, '#ffffff', 0, true)
+
+    // 前臂（伸向武器）
+    aLimb(ctx, 7.5, -3, 11.6, 2.6, 4.2, skin)
+    aEll(ctx, 8, -3.6, 4.4, 3.6, st.outfit, 0.5)
+
+    // 脖子 + 脸
+    aPoly(ctx, [[-2.6, -9], [2.6, -9], [2.6, -4.6], [-2.6, -4.6]], skinShade)
+    aEll(ctx, -13.2, -15, 2.2, 3, skin)
+    aEll(ctx, 13.2, -15, 2.2, 3, skin)
+    aShape(ctx, skin, function (c) {
+      c.moveTo(-12.8, -19)
+      c.bezierCurveTo(-13, -10, -8.5, -4.2, 0, -3.8)
+      c.bezierCurveTo(8.5, -4.2, 13, -10, 12.8, -19)
+      c.bezierCurveTo(12, -27.5, -12, -27.5, -12.8, -19)
+    })
+
+    // 腮红
+    ctx.save(); ctx.globalAlpha = 0.55
+    aEll(ctx, -8.6, -10.6, 3, 1.7, '#ffb3c6', -0.15, true)
+    aEll(ctx, 8.6, -10.6, 3, 1.7, '#ffb3c6', 0.15, true)
+    ctx.restore()
+
+    // 大眼睛（虹膜 + 瞳孔 + 高光 + 上睫毛）
+    ;[-5.6, 5.6].forEach(function (ex) {
+      aEll(ctx, ex, -14.6, 3.15, 4.15, '#ffffff', 0, true)
+      aEll(ctx, ex + 0.7, -14.3, 2.45, 3.5, st.eye, 0, true)
+      aEll(ctx, ex + 0.7, -14.1, 1.25, 2.1, '#241733', 0, true)
+      aEll(ctx, ex + 0.1, -16.2, 0.95, 1.25, '#ffffff', 0, true)
+      aEll(ctx, ex + 1.5, -12.4, 0.5, 0.65, '#ffffff', 0, true)
+      ctx.strokeStyle = '#2b1d3d'; ctx.lineWidth = 1.9; ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(ex, -15.1, 3.35, Math.PI * 1.08, Math.PI * 1.92)
+      ctx.stroke()
+      // 眉毛
+      ctx.strokeStyle = st.hairDark; ctx.lineWidth = 1.25
+      ctx.beginPath()
+      ctx.arc(ex, -19.6, 3.1, Math.PI * 1.18, Math.PI * 1.82)
+      ctx.stroke()
+    })
+    // 鼻子 + 嘴
+    aLine(ctx, [[0.4, -11.6], [0, -10.8]], skinShade, 1.1)
+    ctx.strokeStyle = '#c95f74'; ctx.lineWidth = 1.5; ctx.lineCap = 'round'
+    ctx.beginPath()
+    if (o.hurt) ctx.arc(0, -8.2, 1.7, Math.PI * 1.08, Math.PI * 1.92)
+    else ctx.arc(0, -9.9, 1.9, Math.PI * 0.18, Math.PI * 0.82)
+    ctx.stroke()
+
+    // 刘海（锯齿发梢）+ 两侧发束
+    aShape(ctx, st.hair, function (c) {
+      c.moveTo(-13.4, -17)
+      c.bezierCurveTo(-14, -27, -7, -31.5, 0, -31.5)
+      c.bezierCurveTo(7, -31.5, 14, -27, 13.4, -17)
+      c.lineTo(10.5, -20.5); c.lineTo(8, -17.8); c.lineTo(5.2, -21.2)
+      c.lineTo(2.4, -18.2); c.lineTo(-0.4, -21.6); c.lineTo(-3.2, -18.4)
+      c.lineTo(-6, -21.2); c.lineTo(-8.6, -18); c.lineTo(-11, -20.6)
+    })
+    ;[-1, 1].forEach(function (side) {
+      var len = st.hairStyle === 'bob' ? 2 : 7
+      aShape(ctx, st.hair, function (c) {
+        c.moveTo(side * 12.8, -22)
+        c.bezierCurveTo(side * 14.6, -14, side * 14.2, -6, side * 12.4, len)
+        c.lineTo(side * 10.4, len - 3.4)
+        c.bezierCurveTo(side * 11, -8, side * 10.8, -16, side * 10.6, -21)
+      }, 1.15)
+    })
+    // 头发高光
+    ctx.save(); ctx.globalAlpha = 0.8
+    aLine(ctx, [[-8, -27.5], [-3, -29.6], [3, -29.4]], st.hairLight, 2.5)
+    ctx.restore()
+
+    // 职业头饰
+    if (jobId === 'ranger') {
+      // 叶子发夹 + 羽毛 + 侧辫
+      aShape(ctx, '#2f9e73', function (c) {
+        c.moveTo(-10.5, -26.5)
+        c.bezierCurveTo(-16.5, -31.5, -18.5, -26.5, -14.5, -22.8)
+        c.bezierCurveTo(-11.5, -24, -10.5, -25, -10.5, -26.5)
+      }, 1)
+      aShape(ctx, '#fff6df', function (c) {
+        c.moveTo(10.8, -25.5)
+        c.bezierCurveTo(15.5, -31.5, 18.5, -28.5, 16, -23.2)
+        c.bezierCurveTo(13, -23.6, 11.4, -24.2, 10.8, -25.5)
+      }, 1)
+      for (var bi = 0; bi < 4; bi++) {
+        aEll(ctx, 12.6 - bi * 0.7, -4 + bi * 3.1, 2.5 - bi * 0.25, 2.2 - bi * 0.2, bi % 2 ? st.hairDark : st.hair)
+      }
+      aEll(ctx, 9.6, 8.6, 1.5, 1.5, st.accent)
+    } else if (jobId === 'mage') {
+      // 女巫帽（弯尖 + 星星）
+      aShape(ctx, st.outfitDark, function (c) {
+        c.moveTo(-8, -27)
+        c.bezierCurveTo(-6, -38, 1, -43, 9, -42)
+        c.bezierCurveTo(5.5, -38.5, 6.5, -33, 8.5, -27)
+      })
+      aEll(ctx, 0, -26.8, 15.5, 3.6, st.outfit, -0.06)
+      aPoly(ctx, [[-7.6, -29.6], [8.2, -29.6], [8.6, -26.8], [-7.2, -26.8]], st.accent)
+      aStar(ctx, 9.6, -41.5, 3, '#ffd166')
+      aStar(ctx, -11.5, -24.5, 2.2, '#ffd166')
+    } else if (jobId === 'guardian') {
+      // 羽翼发饰 + 马尾束
+      aEll(ctx, 6.5, -28.6, 3.1, 2.4, st.accent, 0.5)
+      ;[0, 1, 2].forEach(function (i) {
+        aShape(ctx, '#eef7ff', function (c) {
+          c.moveTo(-9.5, -25.5 - i * 1.6)
+          c.bezierCurveTo(-15.5, -28.5 - i * 2, -17, -25 - i * 2, -13.5, -22.5 - i * 1.4)
+          c.bezierCurveTo(-11.5, -23.4 - i * 1.2, -10.2, -24.4 - i * 1.4, -9.5, -25.5 - i * 1.6)
+        }, 0.95)
+      })
+    } else if (jobId === 'assassin') {
+      // 围巾（压在下巴下方）+ 飘带
+      aShape(ctx, st.trim, function (c) {
+        c.moveTo(-6, -4.5)
+        c.bezierCurveTo(-13, -3 + sway, -16.5, 2 + sway, -15.5 + sway, 8.5)
+        c.lineTo(-11.5 + sway, 6.5)
+        c.bezierCurveTo(-11, 1, -8.5, -1.5, -5.5, -2.5)
+      }, 1.1)
+      aShape(ctx, st.accent, function (c) {
+        c.moveTo(-6.8, -6.2); c.lineTo(6.8, -6.2); c.lineTo(6.2, -2.2); c.lineTo(-6.2, -2.2)
+      })
+      // X 形发夹
+      aLine(ctx, [[-11.5, -26], [-7.5, -22.4]], '#ffd166', 2)
+      aLine(ctx, [[-11.5, -22.4], [-7.5, -26]], '#ffd166', 2)
+      aEll(ctx, 12.4, -17.5, 2, 2, st.accent)
+    } else if (jobId === 'hunter') {
+      // 双马尾缎带 + 头顶护目镜
+      ;[-1, 1].forEach(function (side) {
+        aPoly(ctx, [[side * 10.5, -27.5], [side * 16, -30.5], [side * 15.4, -24.8]], st.accent)
+        aPoly(ctx, [[side * 10.5, -27.5], [side * 15.8, -23.4], [side * 11.8, -22.6]], '#c93350')
+        aEll(ctx, side * 10.8, -26.8, 1.9, 1.9, '#ffd166')
+      })
+      aShape(ctx, null, function (c) {
+        c.moveTo(-11, -25.5)
+        c.quadraticCurveTo(0, -30.5, 11, -25.5)
+        c.quadraticCurveTo(0, -27.8, -11, -25.5)
+      }, 2.2)
+      ;[-5.4, 5.4].forEach(function (gx) {
+        aEll(ctx, gx, -27.4, 4.3, 3.4, '#8a5a2b')
+        aEll(ctx, gx, -27.4, 3.2, 2.4, '#9fe8ff', 0, true)
+        aLine(ctx, [[gx - 1.8, -28.6], [gx + 0.6, -26.4]], '#ffffff', 1.3)
+      })
+    }
+
+    // 武器压在头发之上，保证战斗中一眼能看清
+    drawWeapon(ctx, st, 1, aim, o.hurt)
+    aEll(ctx, 11.8, 2.8, 2.2, 2.2, skin)
+
+    ctx.restore()
+  }
+
+  /* 职业选择卡片用的静态立绘预览 */
+  Renderer.drawJobPreview = function (canvas, jobId) {
+    if (!canvas || !canvas.getContext) return
+    var ctx = canvas.getContext('2d')
+    var w = canvas.width, h = canvas.height
+    ctx.clearRect(0, 0, w, h)
+    ctx.save()
+    var scale = Math.min(w / 62, h / 88) // 法师帽尖最高（y≈-46），按全高留边
+    ctx.translate(w / 2, h / 2 + 13 * scale)
+    ctx.scale(scale, scale)
+    // 脚下光圈
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'
+    ctx.beginPath(); ctx.ellipse(0, 19.5, 15, 4.2, 0, 0, Math.PI * 2); ctx.fill()
+    drawAnimeGirl(ctx, jobId, { face: 1, aim: -0.35, time: 0.6 })
+    ctx.restore()
+  }
+
+  /* 手绘立绘精灵（透明底 PNG，5 个职业各一张）；加载完成前用矢量版兜底 */
+  var JOB_SPRITES = {}
+  var JOB_SHEETS = {}
+  ;['ranger', 'mage', 'guardian', 'assassin', 'hunter'].forEach(function (id) {
+    var img = new Image()
+    img.src = (root.MOW_CHARACTERS && root.MOW_CHARACTERS[id]) || ('game/characters/' + id + '.png')
+    JOB_SPRITES[id] = img
+    var sheet = new Image()
+    sheet.src = (root.MOW_CHARACTERS && root.MOW_CHARACTERS[id + '-sheet']) || ('game/characters/' + id + '-sheet.png')
+    JOB_SHEETS[id] = sheet
+  })
+  var SHEET_CELL_W = 240, SHEET_CELL_H = 324
+
+  function drawPaintedGirl(ctx, jobId, o) {
+    var face = o.face >= 0 ? 1 : -1
+    var moving = !!o.moving
+    var phase = o.walkPhase || 0
+    var attacking = o.attackT > 0
+    var sheet = JOB_SHEETS[jobId]
+    var useSheet = sheet && sheet.complete && sheet.naturalWidth && (moving || attacking)
+    var img = JOB_SPRITES[jobId] || JOB_SPRITES.ranger
+    if (!useSheet && (!img || !img.complete || !img.naturalWidth)) return false
+    // 走路：4 帧循环 + 弹跳；攻击：蓄力帧 -> 挥砍帧 + 向瞄准方向突进；待机：立绘呼吸
+    var bob, tilt, squash, lungeX = 0, lungeY = 0
+    if (attacking) {
+      var k = 1 - o.attackT / 0.34 // 0->1 攻击进度
+      var thrust = Math.sin(Math.min(1, k) * Math.PI)
+      lungeX = Math.cos(o.aim || 0) * thrust * 7
+      lungeY = Math.sin(o.aim || 0) * thrust * 4
+      bob = -thrust * 1.5
+      tilt = thrust * 0.06
+      squash = 1 + thrust * 0.03
+    } else if (moving) {
+      bob = -Math.abs(Math.sin(phase)) * 2.2
+      tilt = Math.sin(phase) * 0.03
+      squash = 1 + Math.cos(phase * 2) * 0.014
+    } else {
+      bob = Math.sin((o.time || 0) * 2.2) * 0.8
+      tilt = Math.sin((o.time || 0) * 1.7) * 0.012
+      squash = 1
+    }
+    ctx.save()
+    ctx.translate(lungeX, 20 + bob + lungeY)
+    ctx.rotate(tilt * face)
+    ctx.scale(face, squash)
+    if (o.hurt) { try { ctx.filter = 'brightness(1.55) saturate(0.55)' } catch (e) {} }
+    if (useSheet) {
+      var frame
+      if (attacking) frame = o.attackT > 0.34 * 0.55 ? 4 : 5 // 蓄力 -> 挥砍
+      else frame = Math.floor(phase / (Math.PI / 2)) % 4
+      var H = 62, W = H * SHEET_CELL_W / SHEET_CELL_H
+      ctx.drawImage(sheet, frame * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W / 2, -H, W, H)
+    } else {
+      var H2 = 60, W2 = H2 * img.naturalWidth / img.naturalHeight
+      ctx.drawImage(img, -W2 / 2, -H2, W2, H2)
+    }
+    ctx.restore()
+    return true
+  }
 
   Renderer.prototype.drawPlayer = function (ctx, s, time) {
     var p = s.player
@@ -1188,10 +1670,7 @@
     var hurt = p.hurtFlash > 0
     var face = p.face || 1
     var moving = Math.hypot(p.vx, p.vy) > 8
-    var walk = moving ? Math.floor((p.walkPhase || 0) / Math.PI) % 2 : 0
-    var aim = p.aim || 0
     var R = p.r
-    var PX = 2.5   // 每个「像素」的边长（游戏单位）
 
     ctx.save()
     ctx.translate(p.x, p.y)
@@ -1199,63 +1678,55 @@
     // 阴影
     ctx.fillStyle = 'rgba(0,0,0,0.4)'
     ctx.beginPath()
-    ctx.ellipse(0, R * 0.95, R * 0.78, R * 0.3, 0, 0, Math.PI * 2)
+    ctx.ellipse(0, R * 1.42, R * 0.92, R * 0.34, 0, 0, Math.PI * 2)
     ctx.fill()
 
     // 光环
     ctx.globalAlpha = 0.5
-    ctx.drawImage(this.glow.green, -36, -36, 72, 72)
+    ctx.drawImage(this.glow.green, -38, -38, 76, 76)
     ctx.globalAlpha = 1
 
     // 手动模式的瞄准指示（地面箭头，指向锁定的敌人）
     if (!s.autoFire) {
       ctx.save()
-      ctx.rotate(aim)
+      ctx.rotate(p.aim || 0)
       ctx.fillStyle = 'rgba(255,120,140,0.85)'
       ctx.beginPath()
-      ctx.moveTo(R + 16, 0)
-      ctx.lineTo(R + 5, 5.5)
-      ctx.lineTo(R + 5, -5.5)
+      ctx.moveTo(R + 18, 0)
+      ctx.lineTo(R + 7, 5.5)
+      ctx.lineTo(R + 7, -5.5)
       ctx.closePath()
       ctx.fill()
       ctx.strokeStyle = 'rgba(255,120,140,0.3)'
       ctx.lineWidth = 2
       ctx.beginPath()
-      ctx.arc(0, 0, R + 11, -0.5, 0.5)
+      ctx.arc(0, 0, R + 13, -0.5, 0.5)
       ctx.stroke()
       ctx.restore()
     }
 
+    // 攻击动作触发：任一武器计时器被重置（刚开火）就播一轮蓄力->挥砍
+    if (!this._prevTimers) { this._prevTimers = {}; this._attackStart = -9 }
+    var fired = false
+    for (var wk in s.weapons) {
+      var wt = s.weapons[wk].timer
+      if (this._prevTimers[wk] !== undefined && wt > this._prevTimers[wk] + 0.05) fired = true
+      this._prevTimers[wk] = wt
+    }
+    if (fired && time - this._attackStart > 0.18) this._attackStart = time
+    var attackT = Math.max(0, 0.34 - (time - this._attackStart))
+
     if (!blink) {
-      var PAL = playerPal(hurt, s.job)
-      var legs = PLAYER_LEGS[walk] || PLAYER_LEGS[0]
-      var rows = PLAYER_TOP.concat(legs)
-      var H = rows.length, W = rows[0].length
-      var bob = moving ? Math.sin(p.walkPhase || 0) * 0.7 : 0
-      var ox = -W * PX / 2, oy = -H * PX / 2 + bob - PX * 0.4
-      for (var r = 0; r < H; r++) {
-        var line = rows[r]
-        for (var c = 0; c < W; c++) {
-          var ch = line.charAt(face >= 0 ? c : (W - 1 - c))
-          var col = PAL[ch]
-          if (!col) continue
-          ctx.fillStyle = col
-          ctx.fillRect(ox + c * PX, oy + r * PX, PX + 0.6, PX + 0.6)
-        }
+      var opts = {
+        attackT: attackT,
+        face: face,
+        aim: p.aim || 0,
+        moving: moving,
+        walkPhase: p.walkPhase || 0,
+        hurt: hurt,
+        time: time
       }
-      // 像素剑：从肩部沿 aim 方向伸出（手臂 2 格 + 刀身 4 格）
-      ctx.save()
-      ctx.translate(face * PX * 2.2, oy + PX * 7)
-      ctx.rotate(aim)
-      ctx.fillStyle = hurt ? '#ffd0d8' : '#e8f6ff'   // 刀身
-      ctx.fillRect(PX * 2.2, -PX * 0.42, PX * 4.0, PX * 0.84)
-      ctx.fillStyle = '#9fb6c9'                      // 刀刃暗面
-      ctx.fillRect(PX * 2.2, PX * 0.14, PX * 4.0, PX * 0.28)
-      ctx.fillStyle = hurt ? '#ffc9d4' : '#f4cba0'   // 手
-      ctx.fillRect(PX * 1.4, -PX * 0.42, PX * 1.0, PX * 0.84)
-      ctx.fillStyle = '#8a5a2b'                      // 剑柄
-      ctx.fillRect(PX * 1.4, -PX * 0.56, PX * 0.7, PX * 1.12)
-      ctx.restore()
+      if (!drawPaintedGirl(ctx, s.job, opts)) drawAnimeGirl(ctx, s.job, opts)
     }
     ctx.restore()
   }

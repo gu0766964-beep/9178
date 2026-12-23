@@ -1136,8 +1136,9 @@
         tag = '<span class="jtag lock">' + t2 + '</span>'
       }
       html += '<button class="' + cls + '" data-j="' + id + '">' +
-        '<span class="jname">' + j.name + tag + '</span>' +
-        '<span class="jdesc">' + j.desc + '</span>' +
+        '<img class="jobAvatar" src="' + ((window.MOW_CHARACTERS && window.MOW_CHARACTERS[id]) || ('game/characters/' + id + '.png')) + '" alt="" aria-hidden="true">' +
+        '<span class="jobText"><span class="jname">' + j.name + tag + '</span>' +
+        '<span class="jdesc">' + j.desc + '</span></span>' +
         '</button>'
     }
     el.jobList.innerHTML = html

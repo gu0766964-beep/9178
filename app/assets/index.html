@@ -203,9 +203,12 @@
   .btnRow3 .btn { flex: 1; margin-top: 0; padding: 10px 4px; font-size: 13px; letter-spacing: 1px; }
   /* 职业选择卡片 */
   .jobList { display: flex; flex-direction: column; gap: 9px; width: 100%; max-width: 340px; margin-top: 8px; }
-  .jobCard { display: block; width: 100%; text-align: left; padding: 10px 14px; border-radius: 13px;
+  .jobCard { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 6px 14px 6px 8px; border-radius: 13px;
     background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); color: inherit;
     font: inherit; cursor: pointer; }
+  .jobAvatar { flex: none; width: 56px; height: 70px; object-fit: contain; }
+  .jobText { flex: 1; min-width: 0; }
   .jobCard.on { border-color: var(--accent); background: rgba(124,245,158,0.08); }
   .jobCard.cant { opacity: 0.72; }
   .jobCard:active { transform: translateY(1px); }
@@ -899,6 +902,11 @@
 <script src="game/sprite.js"></script>
 <script src="game/character.js"></script>
 <!-- 冷更新：所有资源都内置在 APK 里，更新 = 下载安装新包 -->
+<script src="game/characters/ranger.js"></script>
+<script src="game/characters/mage.js"></script>
+<script src="game/characters/guardian.js"></script>
+<script src="game/characters/assassin.js"></script>
+<script src="game/characters/hunter.js"></script>
 <script src="game/sim.js"></script>
 <script src="game/render.js"></script>
 <script src="game/main.js"></script>
