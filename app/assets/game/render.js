@@ -1243,9 +1243,9 @@
       stocking: '#ffffff', shoe: '#5b3a24', hairStyle: 'long', weapon: 'knife'
     },
     mage: {
-      hair: '#b79cff', hairDark: '#7c55d6', hairLight: '#e4d7ff', eye: '#7b3fe4',
-      outfit: '#7c55d6', outfitDark: '#4b2a8f', trim: '#f3ecff', accent: '#ffd166',
-      stocking: '#ffffff', shoe: '#7c55d6', hairStyle: 'long', weapon: 'wand'
+      hair: '#7fe3c8', hairDark: '#2fae8f', hairLight: '#e6fff6', eye: '#0f9d7c',
+      outfit: '#fff6e8', outfitDark: '#57c9a8', trim: '#eafff6', accent: '#ffd166',
+      stocking: '#ffffff', shoe: '#57c9a8', hairStyle: 'long', weapon: 'wand'
     },
     guardian: {
       hair: '#6fc3ff', hairDark: '#2f7fc9', hairLight: '#c9ecff', eye: '#1677c9',
@@ -1254,8 +1254,8 @@
     },
     assassin: {
       hair: '#ff8fab', hairDark: '#d64f74', hairLight: '#ffd0dc', eye: '#d63a5f',
-      outfit: '#ff9eb8', outfitDark: '#e56b8c', trim: '#fff0f4', accent: '#8a5fc0',
-      stocking: '#fff0f4', shoe: '#8a5fc0', hairStyle: 'bob', weapon: 'kunai'
+      outfit: '#ff9eb8', outfitDark: '#e56b8c', trim: '#fff0f4', accent: '#4a7fc9',
+      stocking: '#fff0f4', shoe: '#ff7fa5', hairStyle: 'bob', weapon: 'kunai'
     },
     hunter: {
       hair: '#ffd166', hairDark: '#e09a2b', hairLight: '#ffedb3', eye: '#c97b12',
@@ -1764,7 +1764,7 @@
     ctx.fill()
 
     // 光环：按职业主色，让明亮新角色在暗色战场里醒目
-    var JOB_GLOW = { ranger: 'red', mage: 'purple', guardian: 'cyan', assassin: 'purple', hunter: 'gold' }
+    var JOB_GLOW = { ranger: 'red', mage: 'green', guardian: 'cyan', assassin: 'red', hunter: 'gold' }
     ctx.globalAlpha = 0.55
     ctx.drawImage(this.glow[JOB_GLOW[s.job] || 'green'], -40, -40, 80, 80)
     ctx.globalAlpha = 1
