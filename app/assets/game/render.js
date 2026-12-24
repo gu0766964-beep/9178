@@ -1238,14 +1238,14 @@
      ============================================================ */
   var ANIME_STYLES = {
     ranger: {
-      hair: '#22c55e', hairDark: '#15803d', hairLight: '#bbf7d0', eye: '#059669',
-      outfit: '#fffbeb', outfitDark: '#059669', trim: '#fff6df', accent: '#f59e0b',
-      stocking: '#ffffff', shoe: '#92400e', hairStyle: 'long', weapon: 'knife'
+      hair: '#a8552f', hairDark: '#7c3a1e', hairLight: '#e8a87c', eye: '#d97706',
+      outfit: '#fff7e8', outfitDark: '#8f1d2c', trim: '#fff6df', accent: '#c9a227',
+      stocking: '#ffffff', shoe: '#8f1d2c', hairStyle: 'long', weapon: 'knife'
     },
     mage: {
-      hair: '#7fe3c8', hairDark: '#2fae8f', hairLight: '#e6fff6', eye: '#db2777',
-      outfit: '#fff1f2', outfitDark: '#f9a8d4', trim: '#fff6e8', accent: '#f472b6',
-      stocking: '#ffffff', shoe: '#f472b6', hairStyle: 'twintails', weapon: 'wand'
+      hair: '#2b3a9e', hairDark: '#1a2466', hairLight: '#7c8cf5', eye: '#2563eb',
+      outfit: '#1e2a6e', outfitDark: '#141c4d', trim: '#fff6e8', accent: '#d4af37',
+      stocking: '#ffffff', shoe: '#1e2a6e', hairStyle: 'long', weapon: 'wand'
     },
     guardian: {
       hair: '#6fc3ff', hairDark: '#2f7fc9', hairLight: '#c9ecff', eye: '#1677c9',
@@ -1589,8 +1589,8 @@
 
     // 职业头饰
     if (jobId === 'ranger') {
-      // 叶子发夹 + 羽毛 + 侧辫
-      aShape(ctx, '#2f9e73', function (c) {
+      // 酒红蝴蝶结发饰 + 羽毛 + 侧辫
+      aShape(ctx, '#8f1d2c', function (c) {
         c.moveTo(-10.5, -26.5)
         c.bezierCurveTo(-16.5, -31.5, -18.5, -26.5, -14.5, -22.8)
         c.bezierCurveTo(-11.5, -24, -10.5, -25, -10.5, -26.5)
@@ -1674,7 +1674,7 @@
     ctx.clearRect(0, 0, w, h)
     var img = (typeof JOB_SPRITES !== 'undefined' && JOB_SPRITES[jobId]) || null
     if (img && img.complete && img.naturalWidth) {
-      var JOB_COLOR2 = { ranger: '34,197,94', mage: '244,114,182', guardian: '96,165,250', assassin: '167,139,250', hunter: '245,197,66' }
+      var JOB_COLOR2 = { ranger: '190,24,60', mage: '79,70,229', guardian: '96,165,250', assassin: '167,139,250', hunter: '245,197,66' }
       var jc2 = JOB_COLOR2[jobId] || JOB_COLOR2.ranger
       ctx.save()
       // 职业色柔光底 + 地面光圈，衬托立绘
@@ -1814,8 +1814,8 @@
     ctx.fill()
 
     // 光环：按职业主色，让明亮新角色在暗色战场里醒目
-    var JOB_GLOW = { ranger: 'green', mage: 'red', guardian: 'cyan', assassin: 'purple', hunter: 'gold' }
-    var JOB_COLOR = { ranger: '34,197,94', mage: '244,114,182', guardian: '96,165,250', assassin: '167,139,250', hunter: '245,197,66' }
+    var JOB_GLOW = { ranger: 'red', mage: 'purple', guardian: 'cyan', assassin: 'purple', hunter: 'gold' }
+    var JOB_COLOR = { ranger: '190,24,60', mage: '79,70,229', guardian: '96,165,250', assassin: '167,139,250', hunter: '245,197,66' }
     var jc = JOB_COLOR[s.job] || JOB_COLOR.ranger
     ctx.globalAlpha = 0.55
     ctx.drawImage(this.glow[JOB_GLOW[s.job] || 'green'], -40, -40, 80, 80)
