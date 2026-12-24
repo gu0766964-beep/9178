@@ -1886,7 +1886,10 @@
     img.src = (root.MOW_CHARACTERS && root.MOW_CHARACTERS[id]) || ('game/characters/' + id + '.png')
     JOB_SPRITES[id] = img
     var sheet = new Image()
-    sheet.src = (root.MOW_CHARACTERS && root.MOW_CHARACTERS[id + '-sheet']) || ('game/characters/' + id + '-sheet.png')
+    // 图集数据实际存在 MOW_CHAR_SHEETS[id]（剑士旧版在 MOW_CHARACTERS[id+'-sheet']）；
+    // 旧代码只查后者，导致除剑士外四人的走路/攻击图集从未加载，移动攻击全程静态立绘滑行
+    // （2026-12-24 18:21 用户「其她的基本都是没有变」根源）。两个位置都查，兼容新旧嵌入格式
+    sheet.src = (root.MOW_CHAR_SHEETS && root.MOW_CHAR_SHEETS[id]) || (root.MOW_CHARACTERS && root.MOW_CHARACTERS[id + '-sheet']) || ('game/characters/' + id + '-sheet.png')
     JOB_SHEETS[id] = sheet
   })
   var SHEET_CELL_W = 432, SHEET_CELL_H = 583, SHEET_FEET_Y = 531 // v19 帧格带透明安全边距，脚底基线统一在 531
@@ -1999,6 +2002,25 @@
         if (frame < 0) frame += 4
       }
     }
+    // 深色轮廓描边：预烘焙剪影缓存（每职业立绘/图集各一张），绘制时四向微偏移垫在本体后，
+    // 在亮色怪群/技能光效/浅色地面上把角色轮廓托出来，小尺寸更易辨认；
+    // 是暗描边不是光晕，不会过曝发白（15:30 录屏教训）。只多 4 次小图绘制，缓存后无逐帧滤镜
+    function silhouette(src, key) {
+      if (!drawPaintedGirl._sil) drawPaintedGirl._sil = {}
+      var c = drawPaintedGirl._sil[key]
+      if (c) return c
+      if (typeof document === 'undefined' || !document.createElement) return null
+      c = document.createElement('canvas')
+      c.width = src.naturalWidth; c.height = src.naturalHeight
+      var g = c.getContext('2d')
+      if (!g) return null
+      g.drawImage(src, 0, 0)
+      g.globalCompositeOperation = 'source-in'
+      g.fillStyle = 'rgba(18,14,38,1)'
+      g.fillRect(0, 0, c.width, c.height)
+      drawPaintedGirl._sil[key] = c
+      return c
+    }
     function drawPose(fr, alpha) {
       if (alpha <= 0) return
       ctx.save()
@@ -2006,9 +2028,23 @@
       if (fr >= 0 && sheet && sheet.complete && sheet.naturalWidth) {
         var H = 88, W = H * SHEET_CELL_W / SHEET_CELL_H // 含边距的绘制高，角色本体与旧版同大但四周有呼吸空间
         var fs = (FRAME_SCALE[jobId] && FRAME_SCALE[jobId][fr]) || 1
+        var silS = silhouette(sheet, jobId + '-sheet')
+        if (silS) {
+          ctx.save(); ctx.globalAlpha *= 0.38
+          var offs = [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]
+          for (var oi = 0; oi < 4; oi++) ctx.drawImage(silS, fr * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W * fs / 2 + offs[oi][0], -H * fs * SHEET_FEET_Y / SHEET_CELL_H + offs[oi][1], W * fs, H * fs)
+          ctx.restore()
+        }
         ctx.drawImage(sheet, fr * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W * fs / 2, -H * fs * SHEET_FEET_Y / SHEET_CELL_H, W * fs, H * fs)
       } else if (img && img.complete && img.naturalWidth) {
         var H2 = 88 * PORTRAIT_SCALE, W2 = H2 * img.naturalWidth / img.naturalHeight
+        var silP = silhouette(img, jobId)
+        if (silP) {
+          ctx.save(); ctx.globalAlpha *= 0.38
+          var offs2 = [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]
+          for (var oj = 0; oj < 4; oj++) ctx.drawImage(silP, -W2 / 2 + (PORTRAIT_DX[jobId] || 0) + offs2[oj][0], -H2 * PORTRAIT_FEET_FRAC + offs2[oj][1], W2, H2)
+          ctx.restore()
+        }
         ctx.drawImage(img, -W2 / 2 + (PORTRAIT_DX[jobId] || 0), -H2 * PORTRAIT_FEET_FRAC, W2, H2)
       }
       ctx.restore()

@@ -473,5 +473,21 @@ console.log('--- 13) 镜头前探与飘字字号 ---')
 })()
 
 
+console.log('--- 14) 五角色动作图集加载键 ---')
+;(function () {
+  // 图集嵌入在 MOW_CHAR_SHEETS[id]（剑士旧版 MOW_CHARACTERS[id+'-sheet']），
+  // render 必须两个位置都查；只查后者时除剑士外四人图集永不加载、静态立绘滑行
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf('MOW_CHAR_SHEETS') >= 0 && renderSrc.indexOf("-sheet']") >= 0,
+    'render 同时查 MOW_CHAR_SHEETS 与旧 -sheet 键')
+  ;['ranger', 'mage', 'guardian', 'assassin', 'hunter'].forEach(function (id) {
+    var src = fs.readFileSync(__dirname + '/../app/assets/game/characters/' + id + '.js', 'utf8')
+    var hasSheet = src.indexOf("MOW_CHAR_SHEETS['" + id + "']") >= 0 || src.indexOf("MOW_CHARACTERS['" + id + "-sheet']") >= 0
+    check(hasSheet, id + ' 动作图集数据存在且键可被 render 解析')
+  })
+})()
+
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)
