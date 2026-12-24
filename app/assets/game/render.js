@@ -1802,12 +1802,12 @@
       ctx.beginPath(); ctx.ellipse(w / 2, h * 0.93, w * 0.30, h * 0.045, 0, 0, Math.PI * 2); ctx.stroke()
       ctx.fillStyle = 'rgba(20,10,40,0.30)'
       ctx.beginPath(); ctx.ellipse(w / 2, h * 0.93, w * 0.26, h * 0.038, 0, 0, Math.PI * 2); ctx.fill()
-      var ph = h * 0.92
+      var ph = h * 1.02 // 立绘含透明边距，按脚底对齐光圈，头部/裙摆不再贴卡片边
       var pw = ph * img.naturalWidth / img.naturalHeight
-      if (pw > w * 0.96) { pw = w * 0.96; ph = pw * img.naturalHeight / img.naturalWidth }
+      if (pw > w * 1.04) { pw = w * 1.04; ph = pw * img.naturalHeight / img.naturalWidth }
       ctx.shadowColor = 'rgba(24,16,48,0.35)'
       ctx.shadowBlur = Math.max(2, w * 0.015)
-      ctx.drawImage(img, (w - pw) / 2, h * 0.95 - ph, pw, ph)
+      ctx.drawImage(img, (w - pw) / 2, h * 0.93 - ph * (990 / 1080), pw, ph)
       // 职业色星屑衬托立绘（确定性位置，不遮挡面部与服装主体）
       ctx.shadowBlur = 0
       for (var qi = 0; qi < 5; qi++) {
@@ -1854,7 +1854,8 @@
     sheet.src = (root.MOW_CHARACTERS && root.MOW_CHARACTERS[id + '-sheet']) || ('game/characters/' + id + '-sheet.png')
     JOB_SHEETS[id] = sheet
   })
-  var SHEET_CELL_W = 360, SHEET_CELL_H = 486
+  var SHEET_CELL_W = 432, SHEET_CELL_H = 583, SHEET_FEET_Y = 531 // v19 帧格带透明安全边距，脚底基线统一在 531
+  var PORTRAIT_FEET_FRAC = 990 / 1080 // 立绘同样带边距，脚底在高度 990/1080 处
 
   // 五人步态参数各异：浮动/摇摆/倾斜/压扁幅度不同，不再五个人一个样
   var JOB_MOTION = {
@@ -1906,13 +1907,13 @@
       squash = 1 + Math.sin((o.time || 0) * 2.2) * 0.008
     }
     ctx.save()
-    ctx.translate(lungeX + swayX, 20 + bob + lungeY)
+    ctx.translate(lungeX + swayX, 19 + bob + lungeY) // 锚点=脚底，与脚下光圈中心（R*1.42≈18.5）贴合，不悬空
     ctx.rotate(tilt * face)
     ctx.scale(faceX, squash)
     if (o.hurt) { try { ctx.filter = 'brightness(1.22) saturate(0.8)' } catch (e) {} }
     // 不用 shadowBlur：会把精灵边缘糊成一团；地面投影椭圆已足够分离背景
     if (useSheet) {
-      var H = 74, W = H * SHEET_CELL_W / SHEET_CELL_H
+      var H = 88, W = H * SHEET_CELL_W / SHEET_CELL_H // 含边距的绘制高，角色本体与旧版同大但四周有呼吸空间
       var frame
       if (attacking) {
         // 蓄力帧(4) -> 挥砍帧(5) 在发力点直接切换，靠突进曲线衔接，不做交叉淡化重影
@@ -1923,10 +1924,10 @@
         frame = Math.floor(phase / (Math.PI / 2)) % 4
         if (frame < 0) frame += 4
       }
-      ctx.drawImage(sheet, frame * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W / 2, -H, W, H)
+      ctx.drawImage(sheet, frame * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W / 2, -H * SHEET_FEET_Y / SHEET_CELL_H, W, H)
     } else {
-      var H2 = 74, W2 = H2 * img.naturalWidth / img.naturalHeight
-      ctx.drawImage(img, -W2 / 2, -H2, W2, H2)
+      var H2 = 88, W2 = H2 * img.naturalWidth / img.naturalHeight
+      ctx.drawImage(img, -W2 / 2, -H2 * PORTRAIT_FEET_FRAC, W2, H2)
     }
     ctx.restore()
     return true
@@ -2007,8 +2008,8 @@
         ctx.strokeStyle = 'rgba(' + jc + ',' + (age * 0.16).toFixed(3) + ')'
         ctx.lineWidth = 1 + age * 2.4
         ctx.beginPath()
-        ctx.moveTo(t0.x - p.x, t0.y - p.y + R * 1.15)
-        ctx.lineTo(t1.x - p.x, t1.y - p.y + R * 1.15)
+        ctx.moveTo(t0.x - p.x, t0.y - p.y + R * 1.35)
+        ctx.lineTo(t1.x - p.x, t1.y - p.y + R * 1.35)
         ctx.stroke()
       }
       ctx.restore()
