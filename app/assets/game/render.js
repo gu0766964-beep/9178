@@ -33,7 +33,7 @@
   }
 
   Renderer.prototype.resize = function () {
-    var dpr = Math.min(root.devicePixelRatio || 1, 2)
+    var dpr = Math.min(root.devicePixelRatio || 1, 3)
     var w = this.canvas.clientWidth || root.innerWidth
     var h = this.canvas.clientHeight || root.innerHeight
     if (this.w === w && this.h === h && this.dpr === dpr) return
@@ -42,6 +42,8 @@
     this.h = h
     this.canvas.width = Math.round(w * dpr)
     this.canvas.height = Math.round(h * dpr)
+    this.ctx.imageSmoothingEnabled = true
+    try { this.ctx.imageSmoothingQuality = 'high' } catch (e) {}
     // 预计算暗角渐变（避免每帧 createRadialGradient）
     var vg = this.ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.32, w / 2, h / 2, Math.max(w, h) * 0.78)
     vg.addColorStop(0, 'rgba(0,0,0,0)')
@@ -463,6 +465,43 @@
         ctx.moveTo(f.x, f.y)
         ctx.lineTo(ex, ey)
         ctx.stroke()
+      } else if (f.kind === 'slash') {
+        // 近战挥砍弧光：扇形扫过（方向与判定一致），克制不遮挡本体
+        var prog2 = 1 - k
+        var dirS = f.dir || 1
+        var sweepA = f.angle + dirS * (-f.arc / 2 + f.arc * Math.min(1, prog2 * 1.35))
+        var colS = f.melee === 'smite' ? '255,214,140' : '150,180,255'
+        ctx.save()
+        ctx.lineCap = 'round'
+        // 扇形残影（扫过区域的淡色填充）
+        ctx.fillStyle = 'rgba(' + colS + ',' + (k * 0.10).toFixed(3) + ')'
+        ctx.beginPath()
+        ctx.moveTo(f.x, f.y - 6)
+        ctx.arc(f.x, f.y - 6, f.range, f.angle - f.arc / 2, f.angle + f.arc / 2)
+        ctx.closePath()
+        ctx.fill()
+        // 刃口亮弧：沿扫掠方向的粗细渐变弧
+        ctx.strokeStyle = 'rgba(' + colS + ',' + (k * 0.75).toFixed(3) + ')'
+        ctx.lineWidth = f.third ? 7 : 5
+        ctx.beginPath()
+        ctx.arc(f.x, f.y - 6, f.range * 0.94, sweepA - dirS * 0.55, sweepA)
+        ctx.stroke()
+        ctx.strokeStyle = 'rgba(255,255,255,' + (k * 0.65).toFixed(3) + ')'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(f.x, f.y - 6, f.range * 0.94, sweepA - dirS * 0.4, sweepA)
+        ctx.stroke()
+        ctx.restore()
+      } else if (f.kind === 'shock') {
+        // 圣光盾击震荡环：贴地扩散
+        var sr = f.maxR * (1 - k)
+        ctx.save()
+        ctx.strokeStyle = 'rgba(255,214,140,' + (k * 0.55).toFixed(3) + ')'
+        ctx.lineWidth = 3.5 * k + 1
+        ctx.beginPath()
+        ctx.ellipse(f.x, f.y + 16, sr, sr * 0.36, 0, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
       } else if (f.kind === 'bolt') {
         ctx.strokeStyle = 'rgba(180,220,255,' + k + ')'
         ctx.lineWidth = 3
@@ -1521,7 +1560,7 @@
 
     ctx.save()
     ctx.translate(0, bob)
-    ctx.scale(face, 1) // 朝左时整体镜像，武器角度在下方单独修正
+    ctx.scale(o.faceX !== undefined ? o.faceX : face, 1) // 朝左时整体镜像（转向时平滑翻转），武器角度在下方单独修正
     // 镜像后瞄准角需要换算：x 轴翻转 => angle' = PI - angle
     var aim = face >= 0 ? (o.aim || 0) : Math.PI - (o.aim || 0)
 
@@ -1815,34 +1854,51 @@
     sheet.src = (root.MOW_CHARACTERS && root.MOW_CHARACTERS[id + '-sheet']) || ('game/characters/' + id + '-sheet.png')
     JOB_SHEETS[id] = sheet
   })
-  var SHEET_CELL_W = 240, SHEET_CELL_H = 324
+  var SHEET_CELL_W = 360, SHEET_CELL_H = 486
+
+  // 五人步态参数各异：浮动/摇摆/倾斜/压扁幅度不同，不再五个人一个样
+  var JOB_MOTION = {
+    ranger:   { bob: 1.7, sway: 1.1, tilt: 0.022, squash: 0.016 },
+    mage:     { bob: 1.0, sway: 0.7, tilt: 0.014, squash: 0.008 },
+    guardian: { bob: 1.2, sway: 0.8, tilt: 0.012, squash: 0.020 },
+    assassin: { bob: 2.1, sway: 1.4, tilt: 0.030, squash: 0.018 },
+    hunter:   { bob: 1.5, sway: 1.0, tilt: 0.020, squash: 0.014 },
+  }
 
   function drawPaintedGirl(ctx, jobId, o) {
     var face = o.face >= 0 ? 1 : -1
-    var moving = !!o.moving
+    var faceX = o.faceX !== undefined ? o.faceX : face
+    var blend = o.moveBlend !== undefined ? o.moveBlend : (o.moving ? 1 : 0)
+    var moving = blend > 0.25
     var phase = o.walkPhase || 0
     var attacking = o.attackT > 0
     var sheet = JOB_SHEETS[jobId]
     var useSheet = sheet && sheet.complete && sheet.naturalWidth && (moving || attacking)
     var img = JOB_SPRITES[jobId] || JOB_SPRITES.ranger
     if (!useSheet && (!img || !img.complete || !img.naturalWidth)) return false
-    // 走路：4 帧循环 + 弹跳；攻击：蓄力帧 -> 挥砍帧 + 向瞄准方向突进；待机：立绘呼吸
-    var bob, tilt, squash, lungeX = 0, lungeY = 0
+    var mo = JOB_MOTION[jobId] || JOB_MOTION.ranger
+    var bob, tilt, squash, swayX = 0, lungeX = 0, lungeY = 0
     if (attacking) {
-      var k = Math.min(1, Math.max(0, 1 - o.attackT / 0.34)) // 0->1 攻击进度
-      // 蓄力先微微后撤（k<0.45），挥砍再快速前冲回落，避免生硬平移
+      var dur = o.attackDur || 0.34
+      var k = Math.min(1, Math.max(0, 1 - o.attackT / dur)) // 0->1 攻击进度
+      // 蓄力先微微后撤（k<0.4），挥砍再快速前冲回落，方向严格对准目标
       var thrust
-      if (k < 0.45) thrust = -0.28 * Math.sin(k / 0.45 * Math.PI * 0.5)
-      else thrust = Math.sin((k - 0.45) / 0.55 * Math.PI)
-      lungeX = Math.cos(o.aim || 0) * thrust * 7
-      lungeY = Math.sin(o.aim || 0) * thrust * 4
-      bob = -Math.max(0, thrust) * 1.5 + Math.min(0, thrust) * 0.8
-      tilt = thrust * 0.06
+      if (k < 0.4) thrust = -0.3 * Math.sin(k / 0.4 * Math.PI * 0.5)
+      else thrust = Math.sin((k - 0.4) / 0.6 * Math.PI)
+      var lungeAmt = o.attackKind === 'sword' ? 10 : o.attackKind === 'smite' ? 6 : 7
+      lungeX = Math.cos(o.aim || 0) * thrust * lungeAmt
+      lungeY = Math.sin(o.aim || 0) * thrust * lungeAmt * 0.55
+      bob = -Math.max(0, thrust) * 1.4 + Math.min(0, thrust) * 0.7
+      tilt = thrust * 0.07
       squash = 1 + thrust * 0.03
-    } else if (moving) {
-      bob = -Math.abs(Math.sin(phase)) * 2.2
-      tilt = Math.sin(phase) * 0.03
-      squash = 1 + Math.cos(phase * 2) * 0.014
+    } else if (blend > 0.02) {
+      // 走路：脚步落地（phase 整数倍 pi）时身体最低并微压扁，腾空时升起；
+      // 幅度随移动量渐入渐出，停步自然收住，不硬切不漂浮
+      var liftW = Math.abs(Math.sin(phase))
+      bob = -Math.pow(liftW, 1.4) * mo.bob * blend
+      swayX = Math.sin(phase) * mo.sway * blend
+      tilt = Math.sin(phase) * mo.tilt * blend
+      squash = 1 + (liftW - 0.55) * mo.squash * blend
     } else {
       // 待机呼吸：轻微上下浮动 + 纵向呼吸缩放，与走路/攻击同高不跳变
       bob = Math.sin((o.time || 0) * 2.2) * 0.8
@@ -1850,37 +1906,24 @@
       squash = 1 + Math.sin((o.time || 0) * 2.2) * 0.008
     }
     ctx.save()
-    ctx.translate(lungeX, 20 + bob + lungeY)
+    ctx.translate(lungeX + swayX, 20 + bob + lungeY)
     ctx.rotate(tilt * face)
-    ctx.scale(face, squash)
+    ctx.scale(faceX, squash)
     if (o.hurt) { try { ctx.filter = 'brightness(1.22) saturate(0.8)' } catch (e) {} }
-    // 只留极淡深色投影与背景分离，绝不用白色光晕——那会把立绘细节冲成一团发白
-    ctx.shadowColor = 'rgba(18,12,38,0.45)'
-    ctx.shadowBlur = 2.5
-    ctx.shadowOffsetY = 1.5
+    // 不用 shadowBlur：会把精灵边缘糊成一团；地面投影椭圆已足够分离背景
     if (useSheet) {
       var H = 74, W = H * SHEET_CELL_W / SHEET_CELL_H
-      var drawFrame = function (fr, alpha) {
-        ctx.globalAlpha = alpha
-        ctx.drawImage(sheet, fr * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W / 2, -H, W, H)
-      }
+      var frame
       if (attacking) {
-        // 蓄力帧(4) -> 挥砍帧(5) 在切换点附近交叉淡化，动作不跳帧
-        var ak2 = Math.min(1, Math.max(0, 1 - o.attackT / 0.34))
-        var blendA = Math.min(1, Math.max(0, (ak2 - 0.42) / 0.10))
-        if (blendA <= 0) drawFrame(4, 1)
-        else if (blendA >= 1) drawFrame(5, 1)
-        else { drawFrame(4, 1 - blendA); drawFrame(5, blendA) }
+        // 蓄力帧(4) -> 挥砍帧(5) 在发力点直接切换，靠突进曲线衔接，不做交叉淡化重影
+        var ak2 = Math.min(1, Math.max(0, 1 - o.attackT / (o.attackDur || 0.34)))
+        frame = ak2 < 0.4 ? 4 : 5
       } else {
-        // 走路 4 帧循环：每帧尾段与下一帧交叉淡化，步态更顺滑
-        var fp = phase / (Math.PI / 2)
-        var frame = Math.floor(fp) % 4
-        var frac = fp - Math.floor(fp)
-        var blendW = Math.min(1, Math.max(0, (frac - 0.62) / 0.38))
-        if (blendW <= 0) drawFrame(frame, 1)
-        else { drawFrame(frame, 1 - blendW * 0.6); drawFrame((frame + 1) % 4, blendW * 0.6) }
+        // 走路 4 帧：相位由移动距离驱动（sim 层），单帧直切无重影
+        frame = Math.floor(phase / (Math.PI / 2)) % 4
+        if (frame < 0) frame += 4
       }
-      ctx.globalAlpha = 1
+      ctx.drawImage(sheet, frame * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W / 2, -H, W, H)
     } else {
       var H2 = 74, W2 = H2 * img.naturalWidth / img.naturalHeight
       ctx.drawImage(img, -W2 / 2, -H2, W2, H2)
@@ -1894,7 +1937,16 @@
     var blink = p.iframe > 0 && Math.floor(time * 20) % 2 === 0
     var hurt = p.hurtFlash > 0
     var face = p.face || 1
-    var moving = Math.hypot(p.vx, p.vy) > 8
+    // 转向平滑：faceX 在约 0.09s 内翻转（经过侧身压扁），不再瞬间镜像跳变
+    if (this._faceAnim === undefined) this._faceAnim = face
+    var fdt = this._lastDrawT === undefined ? 1 / 60 : Math.min(0.05, Math.max(0, time - this._lastDrawT))
+    this._lastDrawT = time
+    var fStep = fdt * 13
+    if (this._faceAnim < face) this._faceAnim = Math.min(face, this._faceAnim + fStep)
+    else if (this._faceAnim > face) this._faceAnim = Math.max(face, this._faceAnim - fStep)
+    var faceX = Math.abs(this._faceAnim) < 0.12 ? 0.12 * (this._faceAnim < 0 ? -1 : 1) : this._faceAnim
+    var moveBlend = p.moveAmt !== undefined ? Math.min(1, p.moveAmt) : (Math.hypot(p.vx, p.vy) > 8 ? 1 : 0)
+    var moving = moveBlend > 0.25
     var R = p.r
 
     // 移动飘带拖尾轨迹：记录最近位置，绘制时按年龄淡出（纯渲染层，不影响模拟）
@@ -1913,7 +1965,7 @@
     ctx.translate(p.x, p.y)
 
     // 阴影（柔和，避免压暗新立绘）：随走路弹跳/待机呼吸缩放，角色离地越高影子越小越淡
-    var lift = moving ? Math.abs(Math.sin(p.walkPhase || 0)) : 0.35 + 0.3 * Math.sin(time * 2.2)
+    var lift = moveBlend > 0.02 ? Math.abs(Math.sin(p.walkPhase || 0)) * moveBlend + 0.2 * (1 - moveBlend) : 0.35 + 0.3 * Math.sin(time * 2.2)
     ctx.fillStyle = 'rgba(20,10,40,' + (0.34 - lift * 0.10).toFixed(3) + ')'
     ctx.beginPath()
     ctx.ellipse(0, R * 1.42, R * (0.95 - lift * 0.13), R * (0.35 - lift * 0.05), 0, 0, Math.PI * 2)
@@ -1966,7 +2018,8 @@
       ctx.save()
       for (var fi = 0; fi < 2; fi++) {
         var fph = ((p.walkPhase || 0) / Math.PI + fi * 0.5) % 1
-        var falpha = Math.sin(fph * Math.PI) * 0.16
+        // 落地瞬间最亮、随后扩散淡出，脚步有落点感
+        var falpha = Math.pow(1 - fph, 1.6) * 0.20 * moveBlend
         var fx = (fi === 0 ? -1 : 1) * R * 0.42 * face
         ctx.strokeStyle = 'rgba(' + jc + ',' + falpha.toFixed(3) + ')'
         ctx.lineWidth = 1
@@ -1996,32 +2049,37 @@
       ctx.restore()
     }
 
-    // 攻击动作触发：任一武器计时器被重置（刚开火）就播一轮蓄力->挥砍
-    if (!this._prevTimers) { this._prevTimers = {}; this._attackStart = -9 }
-    var fired = false
-    for (var wk in s.weapons) {
-      var wt = s.weapons[wk].timer
-      if (this._prevTimers[wk] !== undefined && wt > this._prevTimers[wk] + 0.05) fired = true
-      this._prevTimers[wk] = wt
+    // 攻击动作触发：sim 每次真正出手递增 attackSeq 并锁定 attackAim，
+    // 动作与弧光严格朝向被攻击的怪物，不再按移动方向猜
+    if (this._attackSeq === undefined) { this._attackSeq = p.attackSeq || 0; this._attackStart = -9; this._attackAim = 0; this._attackKind = '' }
+    if ((p.attackSeq || 0) !== this._attackSeq) {
+      this._attackSeq = p.attackSeq || 0
+      this._attackStart = time
+      this._attackAim = p.attackAim || 0
+      this._attackKind = p.attackKind || ''
     }
-    if (fired && time - this._attackStart > 0.18) this._attackStart = time
-    var attackT = Math.max(0, 0.34 - (time - this._attackStart))
+    var attackDur = this._attackKind === 'sword' ? 0.3 : this._attackKind === 'smite' ? 0.42 : 0.34
+    var attackT = Math.max(0, attackDur - (time - this._attackStart))
 
     if (!blink) {
       var opts = {
         attackT: attackT,
+        attackDur: attackDur,
+        attackKind: this._attackKind,
         face: face,
-        aim: p.aim || 0,
+        faceX: faceX,
+        aim: attackT > 0 ? this._attackAim : (p.aim || 0),
         moving: moving,
+        moveBlend: moveBlend,
         walkPhase: p.walkPhase || 0,
         hurt: hurt,
         time: time
       }
       if (!drawPaintedGirl(ctx, s.job, opts)) drawAnimeGirl(ctx, s.job, opts)
-      // 攻击弧光：挥砍阶段沿瞄准方向扫过职业色光弧，与攻击帧同步
-      if (attackT > 0 && attackT < 0.34 * 0.62) {
-        var ak = 1 - attackT / (0.34 * 0.62) // 0->1 挥砍进度
-        var aimA = p.aim || 0
+      // 攻击弧光（非近战）：沿锁定目标方向扫过职业色光弧；近战由 slash 特效呈现
+      if (attackT > 0 && attackT < attackDur * 0.62 && this._attackKind !== 'sword' && this._attackKind !== 'smite') {
+        var ak = 1 - attackT / (attackDur * 0.62) // 0->1 挥砍进度
+        var aimA = this._attackAim || 0
         var sweep = -1.15 + ak * 2.3
         ctx.save()
         var aa = aimA + sweep

@@ -88,24 +88,40 @@ var fleeResults = fleeSeeds.map(function (seed) {
     seconds: 400,
     seed: seed,
     input: function (t, s) {
+      // 近战真人打法：贴到挥砍距离边缘绕圈，太近才拉开，太远主动贴上去
       var p = s.player
       var fx = 0
       var fy = 0
       var es = s.enemies
+      var near = null
+      var nearD = 1e9
       for (var i = 0; i < es.length; i++) {
         var e = es[i]
         if (e.hp <= 0) continue
         var dx = p.x - e.x
         var dy = p.y - e.y
         var d2 = dx * dx + dy * dy
-        if (d2 > 260 * 260 || d2 < 0.001) continue
+        if (d2 < nearD) { nearD = d2; near = e }
+        if (d2 > 170 * 170 || d2 < 0.001) continue
         var w = 1 / Math.max(1, d2)
         fx += dx * w
         fy += dy * w
       }
+      if (near && nearD > 150 * 150) {
+        var ax = near.x - p.x
+        var ay = near.y - p.y
+        var am = Math.hypot(ax, ay) || 1
+        return { x: ax / am, y: ay / am }
+      }
       var m = Math.hypot(fx, fy)
       if (m < 1e-6) return { x: Math.cos(t * 0.7), y: Math.sin(t * 0.7) }
-      return { x: fx / m, y: fy / m }
+      // 绕圈切向分量：边退边绕，挥砍扇形持续覆盖追兵
+      var tx = -fy / m
+      var ty = fx / m
+      var vx = fx / m * 0.75 + tx * 0.65
+      var vy = fy / m * 0.75 + ty * 0.65
+      var vm = Math.hypot(vx, vy) || 1
+      return { x: vx / vm, y: vy / vm }
     },
   })
 })
@@ -260,6 +276,85 @@ console.log('--- 8) 新被动「灼华」命中点燃 ---')
   check(Math.abs(a.e.hp - hpA) < 0.001, '无灼华敌人不持续掉血')
   check(Sim.PASSIVES.burn && Sim.PASSIVES.burn.max === 6, '灼华已进入被动池')
 })()
+
+console.log('--- 9) 近战重做：剑士连斩 / 圣骑士盾击 / 朝向与步态 ---')
+;(function () {
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  function mk(job) {
+    var s = Sim.create({ seed: 31337, view: { w: 420, h: 820 }, job: job })
+    s.waveActive = true; s.spawnQueue = []
+    s.enemies.push(dummy(919999, 1500, 0)) // 远处占位，防波次完成暂停干扰
+    return s
+  }
+  // 剑士：初始近战、无弹幕、扇形判定（前方命中、身后不命中）
+  var s = mk('ranger')
+  check(s.weaponOrder[0] === 'sword', '剑士初始武器为近战宝蓝连斩')
+  var front = dummy(910001, 70, 0), back = dummy(910002, -70, 0)
+  s.enemies.push(front, back)
+  s.weapons.sword.timer = 0
+  for (var i = 0; i < 3; i++) Sim.step(s, 1/60, { x: 0, y: 0 })
+  check(front.hp < 100000, '连斩命中前方敌人（伤害 ' + Math.round(100000 - front.hp) + '）')
+  check(back.hp === 100000, '连斩不命中身后敌人（扇形判定）')
+  check(s.bullets.length === 0, '剑士攻击不发射任何弹幕')
+  check(front.kx > 0, '连斩命中带击退')
+  // 圣骑士：盾击震退 + 迟滞、无弹幕
+  var g = mk('guardian')
+  check(g.weaponOrder[0] === 'smite', '圣骑士初始武器为近战圣光盾击')
+  var gd = dummy(910003, 80, 0)
+  g.enemies.push(gd)
+  g.weapons.smite.timer = 0
+  for (var j = 0; j < 10; j++) Sim.step(g, 1/60, { x: 0, y: 0 })
+  check(gd.hp < 100000 && gd.kx > 50, '盾击命中并强力震退（kx=' + Math.round(gd.kx) + '）')
+  check(gd.stunT > 0, '盾击使敌人短暂迟滞')
+  check(g.bullets.length === 0, '圣骑士攻击不发射任何弹幕')
+  // 升级池：近战职业无弹幕武器、远程职业无近战武器
+  var poolOk = true, meleeLeak = false
+  for (var r = 0; r < 40; r++) {
+    var ch = Sim.getChoices(s); s.choiceList = null
+    ch.forEach(function (c) { if (['knife','missile','shard','moon','petal'].indexOf(c.key) >= 0) poolOk = false })
+    var m = mk('mage'); m.seed = r
+    Sim.getChoices(m).forEach(function (c) { if (c.key === 'sword' || c.key === 'smite') meleeLeak = true })
+  }
+  check(poolOk, '剑士升级池不出现弹幕武器')
+  check(!meleeLeak, '远程职业升级池不出现近战武器')
+  // 朝向：向左走翻左、向右走翻右、纯上下不乱翻
+  var f = mk('hunter'); f.weapons = {}; f.weaponOrder = []
+  for (var a = 0; a < 20; a++) Sim.step(f, 1/60, { x: -1, y: 0 })
+  check(f.player.face === -1, '向左移动角色朝左')
+  for (var b = 0; b < 20; b++) Sim.step(f, 1/60, { x: 0, y: -1 })
+  check(f.player.face === -1, '纯向上移动不乱翻朝向')
+  for (var c2 = 0; c2 < 20; c2++) Sim.step(f, 1/60, { x: 1, y: 0 })
+  check(f.player.face === 1, '向右移动角色朝右')
+  // 攻击朝向优先：向右跑但敌人左后方，攻击瞬间朝向敌人
+  var atk = mk('ranger')
+  atk.enemies.push(dummy(910004, -70, 0))
+  atk.weapons.sword.timer = 0
+  Sim.step(atk, 1/60, { x: 1, y: 0 })
+  check(atk.player.face === -1 && Math.abs(Math.abs(atk.player.attackAim) - Math.PI) < 0.01,
+    '攻击朝向锁定怪物（向右跑也回身砍左后方敌人）')
+  // 步态：相位按移动距离推进，半速输入步频减半
+  function phaseAfter(input) {
+    var w = mk('ranger'); w.weapons = {}; w.weaponOrder = []
+    for (var k = 0; k < 60; k++) Sim.step(w, 1/60, input)
+    return w.player.walkPhase
+  }
+  var full = phaseAfter({ x: 1, y: 0 }), half = phaseAfter({ x: 0.5, y: 0 })
+  check(full > 10, '全速步频与移速匹配（1秒相位 ' + full.toFixed(1) + '）')
+  check(Math.abs(half / full - 0.5) < 0.05, '半速移动步频减半不滑步（比值 ' + (half/full).toFixed(2) + '）')
+  // 旧存档迁移：剑士存档里的飞刀被换成连斩
+  var old = mk('ranger')
+  old.weapons = { knife: { level: 3, timer: 0 } }; old.weaponOrder = ['knife']
+  var restored = Sim.restore(JSON.parse(JSON.stringify(Sim.serialize(old))), { seed: 5 })
+  check(!restored.weapons.knife && restored.weapons.sword && restored.weapons.sword.level === 3,
+    '旧存档飞刀迁移为同级宝蓝连斩')
+})()
+
 
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

@@ -275,9 +275,65 @@
         return '伤害 ' + Math.round(d.dmg) + ' · 花瓣 ' + d.count + ' · 冷却 ' + d.cd.toFixed(2) + 's'
       },
     },
+    // —— 近战武器（剑士/圣骑士基础攻击，不发射任何弹幕）——
+    sword: {
+      key: 'sword',
+      name: '宝蓝连斩',
+      tag: '近战',
+      desc: '朝最近敌人扇形挥砍连斩，第三击范围与伤害大增',
+      manual: true,
+      melee: true,
+      max: 8,
+      stat: function (l) {
+        return {
+          dmg: 21 + 6.5 * (l - 1),
+          cd: Math.max(0.26, 0.44 - 0.025 * (l - 1)),
+          range: 104 + 7 * l,
+          arc: Math.min(2.9, 2.05 + 0.07 * l),
+          knock: 200,
+        }
+      },
+      line: function (l) {
+        var d = this.stat(l)
+        return '伤害 ' + Math.round(d.dmg) + ' · 范围 ' + Math.round(d.range) + ' · 冷却 ' + d.cd.toFixed(2) + 's'
+      },
+    },
+    smite: {
+      key: 'smite',
+      name: '圣光盾击',
+      tag: '近战',
+      desc: '盾剑大范围横扫，强力震退敌人并使其短暂迟滞',
+      manual: true,
+      melee: true,
+      max: 8,
+      stat: function (l) {
+        return {
+          dmg: 36 + 11 * (l - 1),
+          cd: Math.max(0.55, 0.92 - 0.05 * (l - 1)),
+          range: 116 + 8 * l,
+          arc: Math.min(3.4, 2.7 + 0.05 * l),
+          knock: 360,
+          stun: 0.22,
+        }
+      },
+      line: function (l) {
+        var d = this.stat(l)
+        return '伤害 ' + Math.round(d.dmg) + ' · 范围 ' + Math.round(d.range) + ' · 冷却 ' + d.cd.toFixed(2) + 's'
+      },
+    },
   }
 
-  var WEAPON_ORDER = ['knife', 'orbit', 'bolt', 'aura', 'missile', 'nova', 'shard', 'chain', 'rain', 'laser', 'moon', 'petal']
+  // 弹幕/投射物武器：近战职业（剑士/圣骑士）不再获得，避免又打回弹幕
+  var PROJECTILE = { knife: 1, missile: 1, shard: 1, moon: 1, petal: 1 }
+  function isMeleeJob(s) { return s.job === 'ranger' || s.job === 'guardian' }
+  function weaponAllowed(s, k) {
+    if (isMeleeJob(s)) return !PROJECTILE[k]
+    return k !== 'sword' && k !== 'smite'
+  }
+  // 每职业步幅（px/完整步态周期）：走路帧相位按实际移动距离推进，防滑步；五人步频各异
+  var STRIDE = { ranger: 60, mage: 70, guardian: 68, assassin: 54, hunter: 64 }
+
+  var WEAPON_ORDER = ['knife', 'orbit', 'bolt', 'aura', 'missile', 'nova', 'shard', 'chain', 'rain', 'laser', 'moon', 'petal', 'sword', 'smite']
 
   /* ------------------------------------------------------------------ *
    * 被动表
@@ -372,11 +428,11 @@
 
   /* 玩家职业：每个职业初始武器与属性修正不同；解锁方式 = 初始 / 闯关成就 / 首页金币购买 */
   var CLASSES = {
-    ranger:   { id: 'ranger',   name: '近战剑士', weapon: 'knife',   hp: 1.00, spd: 1.12, dmg: 0.00, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { cost: 0 }, desc: '移速 +12% · 初始武器 飞刀（手动瞄准）',
-      pal: { H: '#14663c', h: '#0d4a2b', C: '#3ddc84', c: '#1d9457' } },
+    ranger:   { id: 'ranger',   name: '近战剑士', weapon: 'sword',   hp: 1.00, spd: 1.12, dmg: 0.00, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { cost: 0 }, desc: '移速 +12% · 初始武器 宝蓝连斩（近战挥砍）',
+      pal: { H: '#3b6ef6', h: '#2748a8', C: '#7ea6ff', c: '#3b6ef6' } },
     mage:     { id: 'mage',     name: '魔法师', weapon: 'bolt',    hp: 0.90, spd: 1.00, dmg: 0.12, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { wave: 10 }, desc: '伤害 +12% · 血量 −10% · 初始武器 雷击',
       pal: { H: '#3b1d6e', h: '#2a1249', C: '#a07bff', c: '#6a43c9' } },
-    guardian: { id: 'guardian', name: '圣骑士', weapon: 'aura',    hp: 1.40, spd: 0.92, dmg: 0.00, pick: 0.00, regen: 0.7, killHeal: 0, unlock: { cost: 600 }, desc: '血量 +40% · 移速 −8% · 每秒回 0.7 血 · 初始武器 灵光',
+    guardian: { id: 'guardian', name: '圣骑士', weapon: 'smite',   hp: 1.40, spd: 0.92, dmg: 0.00, pick: 0.00, regen: 0.7, killHeal: 0, unlock: { cost: 600 }, desc: '血量 +40% · 移速 −8% · 每秒回 0.7 血 · 初始武器 圣光盾击（近战震退）',
       pal: { H: '#173e5e', h: '#0f2c45', C: '#59b8ff', c: '#2a7ec4' } },
     assassin: { id: 'assassin', name: '忍者', weapon: 'orbit',   hp: 0.90, spd: 1.08, dmg: 0.06, pick: 0.00, regen: 0.0, killHeal: 2, unlock: { kills: 500 }, desc: '移速 +8% · 伤害 +6% · 每次击杀回 2 血 · 初始武器 旋刃',
       pal: { H: '#6e1f2e', h: '#4a121e', C: '#ff5f7a', c: '#c93350' } },
@@ -647,6 +703,12 @@
         // 朝向（弧度），手动攻击时按这个方向打
         aim: 0,
         walkPhase: 0,
+        // 攻击朝向优先计时：攻击瞬间锁定朝向目标，期间移动不抢朝向
+        atkFaceT: 0,
+        attackSeq: 0,
+        attackKind: '',
+        attackAim: 0,
+        moveAmt: 0,
         speedBase: 172 * (1 + 0.08 * (up.swift || 0)) * job.spd,
         dmgBonus: 0.06 * (up.sharp || 0) + job.dmg,
         // 职业的拾取 / 回血 / 击杀回血加成（refreshDerived 里并入派生值）
@@ -676,6 +738,7 @@
       waveBanner: 0,
       nextId: 1,
       orbitPhase: 0,
+      hitstop: 0,
       buckets: [],
       order: [],
       bossRef: null,
@@ -787,8 +850,9 @@
       if (!e.burnAcc) e.burnAcc = 0
     }
     s.stats.damage += dmg
-    if (kind !== 'aura' && s.rng() < 0.5) {
-      pushText(s, e.x + (s.rng() - 0.5) * 10, e.y - e.r - 4, Math.round(dmg), isCrit || kind === 'crit' ? '#ffd166' : kind === 'burn' ? '#ff9a3d' : '#ffffff', 0.55)
+    var meleeHit = kind === 'sword' || kind === 'smite'
+    if (kind !== 'aura' && (meleeHit || s.rng() < 0.5)) {
+      pushText(s, e.x + (s.rng() - 0.5) * 10, e.y - e.r - 4, Math.round(dmg), isCrit || kind === 'crit' ? '#ffd166' : kind === 'burn' ? '#ff9a3d' : kind === 'sword' ? '#cfe0ff' : kind === 'smite' ? '#ffe1a8' : '#ffffff', meleeHit ? 0.65 : 0.55)
     }
     if (e.hp <= 0) killEnemy(s, e)
   }
@@ -1047,6 +1111,89 @@
     return best
   }
 
+  function angleDiff(a, b) {
+    var d = (a - b) % TAU
+    if (d > Math.PI) d -= TAU
+    if (d < -Math.PI) d += TAU
+    return d
+  }
+
+  // 攻击触发统一入口：朝向锁定被攻击目标（左右翻转+弧光方向都以此为准），
+  // 渲染层靠 attackSeq 播攻击动作，不再靠武器计时器猜测
+  function noteAttack(s, angle, kind) {
+    var p = s.player
+    p.aim = angle
+    p.attackAim = angle
+    if (Math.cos(angle) > 0.08) p.face = 1
+    else if (Math.cos(angle) < -0.08) p.face = -1
+    p.atkFaceT = 0.38
+    p.attackSeq++
+    p.attackKind = kind
+  }
+
+  // 近战挥砍：扇形判定（贴身全向），命中击退/火花/顿帧；无目标在射程内不出手
+  function fireMelee(s, key) {
+    var w = s.weapons[key]
+    var st = WEAPONS[key].stat(w.level)
+    var p = s.player
+    var target = nearestEnemy(s, p.x, p.y, st.range + 52)
+    if (!target) return false
+    var aim = Math.atan2(target.y - p.y, target.x - p.x)
+    noteAttack(s, aim, key)
+    var third = false
+    var dir = 1
+    if (key === 'sword') {
+      w.combo = (w.combo || 0) + 1
+      third = w.combo % 3 === 0
+      dir = w.combo % 2 ? 1 : -1
+    } else {
+      w.flip = !w.flip
+      dir = w.flip ? 1 : -1
+    }
+    var range = st.range * (third ? 1.14 : 1)
+    var arc = st.arc * (third ? 1.22 : 1)
+    var dmg = st.dmg * (third ? 1.55 : 1)
+    // 挥砍带一小步突进（第三击更明显），贴身割草不空挥
+    var td = Math.hypot(target.x - p.x, target.y - p.y)
+    if (td > range * 0.55) {
+      var stepIn = Math.min(third ? 30 : 22, td - range * 0.55)
+      p.x += Math.cos(aim) * stepIn
+      p.y += Math.sin(aim) * stepIn
+    }
+    var hits = []
+    for (var i = 0; i < s.enemies.length; i++) {
+      var e = s.enemies[i]
+      if (e.hp <= 0) continue
+      var dx = e.x - p.x
+      var dy = e.y - p.y
+      var d = Math.hypot(dx, dy)
+      if (d > range + e.r) continue
+      if (d > 36 && Math.abs(angleDiff(Math.atan2(dy, dx), aim)) > arc / 2) continue
+      hits.push(e)
+    }
+    for (var h = 0; h < hits.length; h++) {
+      var he = hits[h]
+      var kb = st.knock * (he.type === 'boss' ? 0.22 : he.type === 'elite' ? 0.55 : 1)
+      he.kx = (he.kx || 0) + Math.cos(aim) * kb
+      he.ky = (he.ky || 0) + Math.sin(aim) * kb
+      if (key === 'smite') he.stunT = Math.max(he.stunT || 0, he.type === 'boss' ? 0.05 : st.stun)
+      spawnParticles(s, he.x, he.y, key === 'sword' ? '#9db9ff' : '#ffe1a8', 3)
+      damageEnemy(s, he, dmg, p.x, p.y, key)
+    }
+    s.effects.push({
+      kind: 'slash', melee: key, x: p.x, y: p.y, angle: aim, arc: arc,
+      range: range, dir: dir, third: third, life: 0.2, max: 0.2,
+    })
+    if (key === 'smite') {
+      s.effects.push({ kind: 'shock', x: p.x, y: p.y, r: 12, maxR: range * 0.95, life: 0.3, max: 0.3 })
+    }
+    if (hits.length) {
+      s.camera.shake = Math.min(7, s.camera.shake + (key === 'smite' ? 2.0 : third ? 1.6 : 0.7))
+      if (key === 'smite' || third || hits.length >= 4) s.hitstop = Math.max(s.hitstop || 0, key === 'smite' ? 0.045 : 0.035)
+    }
+    return true
+  }
+
   function fireKnife(s) {
     var w = s.weapons.knife
     var st = WEAPONS.knife.stat(w.level)
@@ -1055,6 +1202,7 @@
     // 辅助瞄准：飞刀永远锁定最近敌人；周围没有敌人时不出手（不朝面向方向空掷）
     if (!target) return
     var baseA = Math.atan2(target.y - p.y, target.x - p.x)
+    noteAttack(s, baseA, 'knife')
     for (var i = 0; i < st.count; i++) {
       var off = (i - (st.count - 1) / 2) * st.spread
       var a = baseA + off
@@ -1089,6 +1237,7 @@
       }
       if (!candidates.length) return
       var target = candidates[Math.floor(s.rng() * candidates.length)]
+      if (i === 0) noteAttack(s, Math.atan2(target.y - s.player.y, target.x - s.player.x), 'bolt')
       var tx = target.x
       var ty = target.y
       s.effects.push({ kind: 'bolt', x: tx, y: ty, r: st.radius, life: 0.28, max: 0.28 })
@@ -1112,6 +1261,8 @@
     var w = s.weapons.missile
     var st = WEAPONS.missile.stat(w.level)
     var p = s.player
+    var mt = nearestEnemy(s, p.x, p.y, 1300)
+    if (mt) noteAttack(s, Math.atan2(mt.y - p.y, mt.x - p.x), 'missile')
     for (var i = 0; i < st.count; i++) {
       var a = s.rng() * TAU
       s.bullets.push({
@@ -1150,6 +1301,7 @@
     var target = nearestEnemy(s, p.x, p.y, 1300)
     if (!target) return
     var baseA = Math.atan2(target.y - p.y, target.x - p.x)
+    noteAttack(s, baseA, 'shard')
     for (var i = 0; i < st.count; i++) {
       var off = (i - (st.count - 1) / 2) * st.spread
       var a = baseA + off
@@ -1168,6 +1320,7 @@
     var from = { x: p.x, y: p.y }
     var cur = nearestEnemy(s, from.x, from.y, st.range)
     if (!cur) return
+    noteAttack(s, Math.atan2(cur.y - p.y, cur.x - p.x), 'chain')
     var segs = [{ x: from.x, y: from.y }, { x: cur.x, y: cur.y }]
     var hit = [cur.id]
     damageEnemy(s, cur, st.dmg, from.x, from.y, 'chain')
@@ -1195,6 +1348,7 @@
     var tries = 0
     var spots = []
     var anchor = nearestEnemy(s, p.x, p.y, 900)
+    if (anchor) noteAttack(s, Math.atan2(anchor.y - p.y, anchor.x - p.x), 'rain')
     for (var v = 0; v < st.volleys; v++) {
       var x, y
       if (anchor && v === 0) {
@@ -1229,6 +1383,7 @@
     var target = nearestEnemy(s, p.x, p.y, 1300)
     if (!target) return
     var baseA = Math.atan2(target.y - p.y, target.x - p.x)
+    noteAttack(s, baseA, 'moon')
     for (var i = 0; i < st.count; i++) {
       var off = (i - (st.count - 1) / 2) * st.spread
       var a = baseA + off
@@ -1276,8 +1431,19 @@
       if (lock) p.aim = Math.atan2(lock.y - p.y, lock.x - p.x)
     }
     s.aimLockId = lock ? lock.id : 0
-    var shootKnife = canFire(s, true)   // 飞刀：手动模式需按攻击键
+    var shootKnife = canFire(s, true)   // 飞刀/近战：手动模式需按攻击键
     var shootAuto = canFire(s, false)   // 雷击/追踪弹/冲击波：始终自动
+    // 近战（宝蓝连斩/圣光盾击）：射程内有敌人才挥砍，没敌人时短间隔重试不空挥
+    var meleeKeys = ['sword', 'smite']
+    for (var mi = 0; mi < meleeKeys.length; mi++) {
+      var mk = meleeKeys[mi]
+      if (!s.weapons[mk]) continue
+      var mw = s.weapons[mk]
+      mw.timer -= dt
+      if (shootKnife && mw.timer <= 0) {
+        mw.timer = fireMelee(s, mk) ? WEAPONS[mk].stat(mw.level).cd * p.cdMul : 0.05
+      }
+    }
     // 飞刀
     if (s.weapons.knife) {
       var w = s.weapons.knife
@@ -1505,6 +1671,11 @@
     }
     dt = clamp(dt || 0, 0, 0.05)
     if (dt <= 0) return
+    // 近战命中顿帧：短暂放慢整个世界，打击感更扎实（渲染时间同步放慢）
+    if (s.hitstop > 0) {
+      s.hitstop -= dt
+      dt *= 0.18
+    }
 
     if (s._needRefresh) refreshDerived(s)
 
@@ -1527,11 +1698,21 @@
     p.vy = iy * sp
     p.x += p.vx * dt
     p.y += p.vy * dt
-    if (Math.abs(p.vx) > 1 || Math.abs(p.vy) > 1) {
-      p.face = p.vx > 0 ? 1 : -1
-      p.aim = Math.atan2(p.vy, p.vx)
-      p.walkPhase += dt * 9
+    // 移动量平滑（渲染层浮动/倾斜幅度随之渐入渐出，停步不硬切）
+    p.moveAmt = (p.moveAmt || 0) + (m - (p.moveAmt || 0)) * Math.min(1, dt * 10)
+    // 步态相位按实际移动距离推进：步频与移速严格匹配，不滑步不漂移
+    var movedDist = Math.hypot(p.vx, p.vy) * dt
+    if (movedDist > 0) p.walkPhase += (movedDist / (STRIDE[s.job] || 64)) * TAU
+    // 朝向：攻击锁定期内朝向目标优先；平时跟随移动方向（带迟滞，纯上下移动不乱翻，
+    // 向左/后退明确翻转为朝左，静止保持最后朝向）
+    if (p.atkFaceT > 0) {
+      p.atkFaceT -= dt
+    } else if (ix > 0.18) {
+      p.face = 1
+    } else if (ix < -0.18) {
+      p.face = -1
     }
+    if (m > 0.05 && !(p.atkFaceT > 0)) p.aim = Math.atan2(iy, ix)
     if (p.iframe > 0) p.iframe -= dt
     if (p.hurtFlash > 0) p.hurtFlash -= dt
     if (p.regen > 0 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + p.regen * dt)
@@ -1960,8 +2141,11 @@
           if (e.hp <= 0) continue
         }
       }
-      e.x += (chaseX + sepX + e.kx) * slowF * frostF * dt
-      e.y += (chaseY + sepY + e.ky) * slowF * frostF * dt
+      // 圣光盾击迟滞：短暂几乎停步（击退位移不受影响）
+      var stunF = 1
+      if (e.stunT > 0) { stunF = 0.15; e.stunT -= dt }
+      e.x += ((chaseX + sepX) * stunF + e.kx) * slowF * frostF * dt
+      e.y += ((chaseY + sepY) * stunF + e.ky) * slowF * frostF * dt
       if (e.flash > 0) e.flash -= dt
       if (e.auraCd > 0) e.auraCd -= dt
 
@@ -2190,7 +2374,7 @@
     if (slots < WEAPON_ORDER.length) {
       for (i = 0; i < WEAPON_ORDER.length; i++) {
         k = WEAPON_ORDER[i]
-        if (!WEAPONS[k] || s.weapons[k]) continue
+        if (!WEAPONS[k] || s.weapons[k] || !weaponAllowed(s, k)) continue
         out.push({ id: 'n:' + k, kind: 'weapon_new', key: k, weight: 2.4 })
       }
     }
@@ -2207,6 +2391,7 @@
     if (s.choiceList && s.choiceList.length) {
       var out2 = []
       for (var ci = 0; ci < s.choiceList.length; ci++) {
+        if (s.choiceList[ci].kind === 'weapon_new' && !weaponAllowed(s, s.choiceList[ci].key)) continue
         var c = describeChoice(s, s.choiceList[ci])
         if (c) out2.push(c)
       }
@@ -2276,7 +2461,7 @@
     var parts = id.split(':')
     var kind = parts[0]
     var key = parts[1]
-    if (kind === 'n' && WEAPONS[key] && !s.weapons[key]) {
+    if (kind === 'n' && WEAPONS[key] && !s.weapons[key] && weaponAllowed(s, key)) {
       s.weapons[key] = { level: 1, timer: 0 }
       s.weaponOrder.push(key)
     } else if (kind === 'w' && s.weapons[key]) {
@@ -2360,6 +2545,25 @@
       for (var i = 0; i < s.enemies.length; i++) {
         if (s.enemies[i].id === data.bossRefId) { s.bossRef = s.enemies[i]; break }
       }
+    }
+    // 旧存档迁移：剑士/圣骑士改近战后，移除已有弹幕武器并补上近战基础武器
+    if (isMeleeJob(s) && s.weapons) {
+      var starter = s.job === 'ranger' ? 'sword' : 'smite'
+      var inheritLv = 1
+      for (var wk2 in PROJECTILE) {
+        if (s.weapons[wk2]) {
+          inheritLv = Math.max(inheritLv, s.weapons[wk2].level || 1)
+          delete s.weapons[wk2]
+        }
+      }
+      if (s.job === 'guardian' && s.weapons.aura && !s.weapons.smite) {
+        inheritLv = Math.max(inheritLv, s.weapons.aura.level || 1)
+        delete s.weapons.aura
+      }
+      if (!s.weapons[starter]) s.weapons[starter] = { level: inheritLv, timer: 0.25 }
+      s.weaponOrder = (s.weaponOrder || []).filter(function (k2) { return !!s.weapons[k2] })
+      if (s.weaponOrder.indexOf(starter) < 0) s.weaponOrder.unshift(starter)
+      s.choiceList = null
     }
     s._needRefresh = true
     refreshDerived(s)
