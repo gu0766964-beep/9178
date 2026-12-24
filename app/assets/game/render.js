@@ -119,6 +119,23 @@
       if (g.x < viewL || g.x > viewR || g.y < viewT || g.y > viewB) continue
       var gs = g.big ? 1.5 : 1
       var wob = 0.7 + 0.3 * Math.sin(time * 8 + g.x * 0.1)
+      // 吸附流光：宝石被吸向角色时拖出朝向角色的细光尾，拾取感更灵动
+      var gdx2 = s.player.x - g.x
+      var gdy2 = s.player.y - g.y
+      var gd2 = Math.hypot(gdx2, gdy2)
+      if (gd2 > 14 && gd2 < 260) {
+        var tail = Math.min(26, 8 + (260 - gd2) * 0.07)
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.strokeStyle = g.big ? 'rgba(255,215,110,0.55)' : 'rgba(110,235,255,0.45)'
+        ctx.lineWidth = 1.6 * gs
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.moveTo(g.x, g.y)
+        ctx.lineTo(g.x - (gdx2 / gd2) * tail, g.y - (gdy2 / gd2) * tail)
+        ctx.stroke()
+        ctx.restore()
+      }
       ctx.save()
       ctx.translate(g.x, g.y)
       ctx.rotate(time * 1.5)
@@ -2036,6 +2053,60 @@
         }
         ctx.restore()
       }
+    }
+
+    // 升级庆典：等级提升瞬间职业色光柱 + 扩散星环 + 上升星屑（纯渲染层）
+    if (this._prevLevel === undefined) { this._prevLevel = p.level; this._levelUpAt = -9 }
+    if (p.level > this._prevLevel) this._levelUpAt = time
+    this._prevLevel = p.level
+    var luAge = time - this._levelUpAt
+    if (luAge >= 0 && luAge < 1.1) {
+      var luK = luAge / 1.1
+      var luFade = Math.sin(Math.min(1, luK) * Math.PI)
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      var pillar = ctx.createLinearGradient(0, -R * 5.2, 0, R * 1.5)
+      pillar.addColorStop(0, 'rgba(' + jc + ',0)')
+      pillar.addColorStop(0.55, 'rgba(' + jc + ',' + (0.20 * luFade).toFixed(3) + ')')
+      pillar.addColorStop(1, 'rgba(255,255,255,' + (0.28 * luFade).toFixed(3) + ')')
+      ctx.fillStyle = pillar
+      ctx.beginPath()
+      ctx.ellipse(0, -R * 1.8, R * (0.95 - luK * 0.25), R * 3.4, 0, 0, Math.PI * 2)
+      ctx.fill()
+      for (var ri = 0; ri < 2; ri++) {
+        var rk = Math.max(0, Math.min(1, luK * 1.25 - ri * 0.22))
+        if (rk <= 0) continue
+        ctx.strokeStyle = 'rgba(' + jc + ',' + ((1 - rk) * 0.75).toFixed(3) + ')'
+        ctx.lineWidth = 2.4 - ri * 0.8
+        ctx.beginPath()
+        ctx.ellipse(0, R * 1.42, R * (0.7 + rk * 2.6), R * (0.28 + rk * 1.0), 0, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      for (var li = 0; li < 14; li++) {
+        var la = li * (Math.PI * 2 / 14) + luAge * 2.2
+        var lr = R * (0.8 + luK * 1.5)
+        var lx = Math.cos(la) * lr
+        var ly = R * 1.2 - luK * R * 3.6 + Math.sin(la * 2) * 4
+        var lt = (1 - luK) * (0.5 + 0.5 * Math.sin(li * 2.7 + time * 9))
+        ctx.fillStyle = 'rgba(255,255,255,' + (lt * 0.9).toFixed(3) + ')'
+        ctx.beginPath(); ctx.arc(lx, ly, 1 + lt * 1.8, 0, Math.PI * 2); ctx.fill()
+        ctx.fillStyle = 'rgba(' + jc + ',' + (lt * 0.65).toFixed(3) + ')'
+        ctx.beginPath(); ctx.arc(lx, ly, 2 + lt * 2.6, 0, Math.PI * 2); ctx.fill()
+      }
+      ctx.restore()
+    }
+
+    // 低血量心跳警示圈：生命低于 30% 时脚下泛起粉红心跳光圈，提醒走位又不遮挡角色
+    if (p.maxHp > 0 && p.hp / p.maxHp < 0.3 && p.hp > 0) {
+      var beat = Math.pow(0.5 + 0.5 * Math.sin(time * 7), 2)
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.strokeStyle = 'rgba(255,90,130,' + (0.25 + beat * 0.5).toFixed(3) + ')'
+      ctx.lineWidth = 1.8 + beat * 1.4
+      ctx.beginPath()
+      ctx.ellipse(0, R * 1.42, R * (1.3 + beat * 0.22), R * (0.5 + beat * 0.08), 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
     }
     ctx.restore()
   }
