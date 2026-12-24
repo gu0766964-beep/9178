@@ -1765,9 +1765,36 @@
 
     // 光环：按职业主色，让明亮新角色在暗色战场里醒目
     var JOB_GLOW = { ranger: 'green', mage: 'cyan', guardian: 'cyan', assassin: 'red', hunter: 'gold' }
+    var JOB_COLOR = { ranger: '20,184,166', mage: '45,212,191', guardian: '96,165,250', assassin: '244,114,182', hunter: '245,197,66' }
+    var jc = JOB_COLOR[s.job] || JOB_COLOR.ranger
     ctx.globalAlpha = 0.55
     ctx.drawImage(this.glow[JOB_GLOW[s.job] || 'green'], -40, -40, 80, 80)
     ctx.globalAlpha = 1
+    // 职业色地面光圈：呼吸脉动，标示角色位置与朝向感
+    var pulse = 0.5 + 0.5 * Math.sin(time * 3.2)
+    ctx.save()
+    ctx.strokeStyle = 'rgba(' + jc + ',' + (0.45 + pulse * 0.3).toFixed(3) + ')'
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.ellipse(0, R * 1.42, R * (1.05 + pulse * 0.08), R * 0.4, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(' + jc + ',0.18)'
+    ctx.lineWidth = 3.2
+    ctx.beginPath()
+    ctx.ellipse(0, R * 1.42, R * 1.18, R * 0.46, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    // 环绕闪光粒子：确定性轨道，衬托精致感（不遮挡角色）
+    for (var si = 0; si < 6; si++) {
+      var sa = time * 1.4 + si * (Math.PI * 2 / 6)
+      var sx = Math.cos(sa) * R * 1.25
+      var sy = -R * 0.4 + Math.sin(sa * 2 + si) * R * 0.85
+      var tw = 0.35 + 0.65 * Math.abs(Math.sin(time * 2.6 + si * 1.7))
+      ctx.fillStyle = 'rgba(' + jc + ',' + (tw * 0.8).toFixed(3) + ')'
+      ctx.beginPath(); ctx.arc(sx, sy, 1.3 + tw, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = 'rgba(255,255,255,' + (tw * 0.7).toFixed(3) + ')'
+      ctx.beginPath(); ctx.arc(sx, sy, 0.7, 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.restore()
 
     // 手动模式的瞄准指示（地面箭头，指向锁定的敌人）
     if (!s.autoFire) {
@@ -1810,6 +1837,24 @@
         time: time
       }
       if (!drawPaintedGirl(ctx, s.job, opts)) drawAnimeGirl(ctx, s.job, opts)
+      // 攻击弧光：挥砍阶段沿瞄准方向扫过职业色光弧，与攻击帧同步
+      if (attackT > 0 && attackT < 0.34 * 0.62) {
+        var ak = 1 - attackT / (0.34 * 0.62) // 0->1 挥砍进度
+        var aimA = p.aim || 0
+        var sweep = -1.15 + ak * 2.3
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        for (var ai = 0; ai < 3; ai++) {
+          var aa = aimA + sweep - ai * 0.16 * (face >= 0 ? 1 : 1)
+          ctx.strokeStyle = 'rgba(' + jc + ',' + (0.5 - ai * 0.15).toFixed(2) + ')'
+          ctx.lineWidth = 3.4 - ai
+          ctx.lineCap = 'round'
+          ctx.beginPath()
+          ctx.arc(0, -R * 0.5, R * 1.9, aa - 0.28, aa + 0.28)
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
     }
     ctx.restore()
   }
