@@ -1764,7 +1764,7 @@
     ctx.fill()
 
     // 光环：按职业主色，让明亮新角色在暗色战场里醒目
-    var JOB_GLOW = { ranger: 'red', mage: 'green', guardian: 'cyan', assassin: 'red', hunter: 'gold' }
+    var JOB_GLOW = { ranger: 'green', mage: 'cyan', guardian: 'cyan', assassin: 'red', hunter: 'gold' }
     ctx.globalAlpha = 0.55
     ctx.drawImage(this.glow[JOB_GLOW[s.job] || 'green'], -40, -40, 80, 80)
     ctx.globalAlpha = 1
