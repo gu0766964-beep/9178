@@ -489,5 +489,29 @@ console.log('--- 14) 五角色动作图集加载键 ---')
 })()
 
 
+console.log('--- 15) 移动起停惯性 ---')
+;(function () {
+  var s = Sim.create({ seed: 61, view: { w: 420, h: 820 }, job: 'ranger' })
+  s.waveActive = true; s.spawnQueue = []; s.weapons = {}; s.weaponOrder = []
+  var full = s.player.speedBase * s.player.speedMul
+  Sim.step(s, 1/60, { x: 1, y: 0 })
+  check(s.player.vx > 0 && s.player.vx < full * 0.6,
+    '起步渐加速不瞬间满速（vx=' + s.player.vx.toFixed(1) + '/' + full.toFixed(1) + '）')
+  for (var i = 0; i < 30; i++) { s.paused=false; s.pending=0; Sim.step(s, 1/60, { x: 1, y: 0 }) }
+  check(s.player.vx > full * 0.97, '持续移动逼近满速（vx=' + s.player.vx.toFixed(1) + '）')
+  var x0 = s.player.x
+  Sim.step(s, 1/60, { x: 0, y: 0 })
+  check(s.player.vx > full * 0.4 && s.player.x > x0,
+    '停步小滑收住不瞬间钉死（vx=' + s.player.vx.toFixed(1) + '）')
+  for (var j = 0; j < 60; j++) { s.paused=false; s.pending=0; Sim.step(s, 1/60, { x: 0, y: 0 }) }
+  check(s.player.vx === 0 && s.player.moveAmt < 0.05,
+    '滑行结束后速度与移动量归零（vx=' + s.player.vx + ' moveAmt=' + s.player.moveAmt.toFixed(3) + '）')
+  // 反向：先减速过零再反向加速，不瞬间翻转速度
+  for (var a = 0; a < 30; a++) { s.paused=false; s.pending=0; Sim.step(s, 1/60, { x: 1, y: 0 }) }
+  Sim.step(s, 1/60, { x: -1, y: 0 })
+  check(s.player.vx > 0, '反向第一帧仍在减速未瞬间翻转（vx=' + s.player.vx.toFixed(1) + '）')
+})()
+
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

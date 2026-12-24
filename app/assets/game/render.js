@@ -472,26 +472,31 @@
         var dirS = f.dir || 1
         var sweepA = f.angle + dirS * (-f.arc / 2 + f.arc * Math.min(1, prog2 * 1.35))
         var colS = f.melee === 'smite' ? '255,214,140' : '150,180,255'
+        // 弧光中心跟随角色：挥砍持续 0.2s，边走边砍时角色已走出约 34px，
+        // 旧版弧光钉在出手原地，像武器脱手在身后自己挥。中心按 0.8 比例
+        // 跟上当前位置（留一点拖尾感），判定范围不变只改呈现
+        var slx = f.x + (s.player.x - f.x) * 0.8
+        var sly = f.y + (s.player.y - f.y) * 0.8
         ctx.save()
         ctx.lineCap = 'round'
         // 扫掠拖尾环带：只在刃口扫过处留一圈淡弧带，不再整扇形填充——
         // 旧版半径124+157度扇形像一块巨大暗楔形盖住战场（18:15 录屏）
         ctx.fillStyle = 'rgba(' + colS + ',' + (k * 0.13).toFixed(3) + ')'
         ctx.beginPath()
-        ctx.arc(f.x, f.y - 6, f.range * 0.96, sweepA - dirS * 0.85, sweepA, dirS < 0)
-        ctx.arc(f.x, f.y - 6, f.range * 0.52, sweepA, sweepA - dirS * 0.85, dirS > 0)
+        ctx.arc(slx, sly - 6, f.range * 0.96, sweepA - dirS * 0.85, sweepA, dirS < 0)
+        ctx.arc(slx, sly - 6, f.range * 0.52, sweepA, sweepA - dirS * 0.85, dirS > 0)
         ctx.closePath()
         ctx.fill()
         // 刃口亮弧：沿扫掠方向的粗细渐变弧
         ctx.strokeStyle = 'rgba(' + colS + ',' + (k * 0.75).toFixed(3) + ')'
         ctx.lineWidth = f.third ? 5.5 : 4
         ctx.beginPath()
-        ctx.arc(f.x, f.y - 6, f.range * 0.94, sweepA - dirS * 0.55, sweepA)
+        ctx.arc(slx, sly - 6, f.range * 0.94, sweepA - dirS * 0.55, sweepA)
         ctx.stroke()
         ctx.strokeStyle = 'rgba(255,255,255,' + (k * 0.45).toFixed(3) + ')'
         ctx.lineWidth = 2
         ctx.beginPath()
-        ctx.arc(f.x, f.y - 6, f.range * 0.94, sweepA - dirS * 0.4, sweepA)
+        ctx.arc(slx, sly - 6, f.range * 0.94, sweepA - dirS * 0.4, sweepA)
         ctx.stroke()
         ctx.restore()
       } else if (f.kind === 'shock') {
@@ -1918,6 +1923,9 @@
   }
   // 待机立绘与走路帧校准：立绘本体比走路帧高约 3%（起步/停步瞬间整个人胀缩一圈），
   // 忍者立绘重心还偏右约 2.9px；统一缩到同高并逐人修正重心，切换不再跳变
+  // 蹲伏型攻击帧（法师/圣骑士/忍者 f5 内容顶 y≈126-140，走路帧 y=59）出手时
+  // 额外带一点跃起弧线：读作扑击/盾推的前冲，而不是整个人趴低横躺（18:15 录屏观感）
+  var STRIKE_LIFT = { ranger: 0.8, mage: 1.8, guardian: 2.4, assassin: 2.0, hunter: 0.4 }
   var PORTRAIT_SCALE = 0.971
   var PORTRAIT_DX = { assassin: -2.9 }
 
@@ -1937,8 +1945,11 @@
     var lungeX = o.lungeX || 0, lungeY = o.lungeY || 0, thrust = o.thrust || 0
     if (attacking) {
       // 突进位移由 drawPlayer 统一计算（影子/光圈同步跟随），这里只取发力曲线做姿态
-      bob = -Math.max(0, thrust) * 1.4 + Math.min(0, thrust) * 0.7
-      tilt = thrust * 0.07
+      bob = -Math.max(0, thrust) * (1.4 + (STRIKE_LIFT[jobId] || 0)) + Math.min(0, thrust) * 0.7
+      // 倾斜只朝目标的水平分量：旧版恒朝 face 倾，向上/向下攻击时身体
+      // 还往侧面倒（face 是上一次的左右朝向），像被推歪。cos(aim) 加权后
+      // 上下攻击身体保持直立、靠纵深缩放表达方向（身体永不旋转）
+      tilt = thrust * 0.07 * Math.cos(o.aim || 0) * face
       squash = 1 + thrust * 0.03
       // 边走边打：叠加步态浮动/摇摆，攻击姿势不再冻结滑行（剑士攻速快最明显）
       if (blend > 0.02) {
@@ -1993,8 +2004,8 @@
         // 伤害在出手瞬间已结算，旧版蓄力占 30%（约 90ms）会显得打完才挥手，
         // 挥砍帧是蹲身姿势，久停会像倒在地上（18:15 录屏圣骑士）
         var ak2 = Math.min(1, Math.max(0, 1 - o.attackT / (o.attackDur || 0.34)))
-        if (ak2 < 0.14) frame = 4
-        else if (ak2 < 0.72) frame = 5
+        if (ak2 < 0.14 && (o.attackDur || 0.34) >= 0.2) frame = 4 // 高攻速压缩后蓄力只剩约20ms会闪帧，直接闪击
+        else if (ak2 < 0.60) frame = 5 // 蹲伏攻击帧只闪击一瞬就收招回走路帧，久停像横躺
         else { frame = Math.floor(phase / (Math.PI / 2)) % 4; if (frame < 0) frame += 4 }
       } else {
         // 走路 4 帧：相位由移动距离驱动（sim 层），单帧直切无重影
@@ -2113,19 +2124,30 @@
     // 角色前冲时脚下不再与影子脱节悬空
     if (this._attackSeq === undefined) { this._attackSeq = p.attackSeq || 0; this._attackStart = -9; this._attackAim = 0; this._attackKind = '' }
     if ((p.attackSeq || 0) !== this._attackSeq) {
+      // 实测出手间隔：冷却缩减拉满后连斩间隔约 0.12s、飞刀约 0.12s、盾击约 0.25s，
+      // 都比固定动作时长（0.26/0.3/0.38）短，旧版姿势每 swing 被重启在挥砍中段，
+      // 永远收不了招、走路帧露不出来、突进曲线半路重置，像僵在蹲伏帧抽搐滑行。
+      // 按上一次间隔自适应压缩动作时长，让每 swing 都完整走完蓄力->闪击->收招。
+      var gap = time - this._attackStart
+      if (this._attackStart > 0 && gap > 0.05 && gap < 1.2) this._attackGap = gap
+      else this._attackGap = 0 // 停战间隔/新局 time 归零：恢复完整动作时长
       this._attackSeq = p.attackSeq || 0
       this._attackStart = time
       this._attackAim = p.attackAim || 0
       this._attackKind = p.attackKind || ''
     }
     var attackDur = this._attackKind === 'sword' ? 0.26 : this._attackKind === 'smite' ? 0.38 : 0.3
+    if (this._attackGap) attackDur = Math.min(attackDur, Math.max(0.16, this._attackGap * 0.94))
     var attackT = Math.max(0, attackDur - (time - this._attackStart))
     var thrust = 0, lungeX = 0, lungeY = 0
     if (attackT > 0) {
       var ak0 = Math.min(1, Math.max(0, 1 - attackT / attackDur)) // 0->1 攻击进度
       // 蓄力先微微后撤（k<0.14，与蓄力帧同步），挥砍再快速前冲回落，方向严格对准目标
       if (ak0 < 0.14) thrust = -0.3 * Math.sin(ak0 / 0.14 * Math.PI * 0.5)
-      else thrust = Math.sin((ak0 - 0.14) / 0.86 * Math.PI)
+      // 突进与攻击帧同窗：0.14 出手、约 0.45 冲到最前、0.75 前收回，
+      // 收招走路帧出现时身体已基本回位，不再顶着最大突进滑行
+      else if (ak0 < 0.75) thrust = Math.sin((ak0 - 0.14) / 0.61 * Math.PI)
+      else thrust = 0
       var lungeAmt = this._attackKind === 'sword' ? 10 : this._attackKind === 'smite' ? 6 : 7
       lungeX = Math.cos(this._attackAim || 0) * thrust * lungeAmt
       lungeY = Math.sin(this._attackAim || 0) * thrust * lungeAmt * 0.55
@@ -2185,7 +2207,10 @@
     if (moving) {
       ctx.save()
       for (var fi = 0; fi < 2; fi++) {
-        var fph = ((p.walkPhase || 0) / Math.PI + fi * 0.5) % 1
+        // 一个步态周期 2pi 内双脚各落地一次（phase 0 与 pi，与 bob 最低点同步）；
+        // 旧版 phase/pi 把频率翻倍，一只脚的光圈在身体腾空最高点（pi/2）亮起，
+        // 脚还没落地地面先泛光，步伐像踩在空气上
+        var fph = ((p.walkPhase || 0) / (Math.PI * 2) + fi * 0.5) % 1
         // 落地瞬间最亮、随后扩散淡出，脚步有落点感
         var falpha = Math.pow(1 - fph, 1.6) * 0.20 * moveBlend
         var fx = (fi === 0 ? -1 : 1) * R * 0.42 * face
@@ -2246,8 +2271,8 @@
       if (!drawPaintedGirl(ctx, s.job, opts)) drawAnimeGirl(ctx, s.job, opts)
       // 攻击弧光（非近战）：沿锁定目标方向扫过职业色光弧；近战由 slash 特效呈现
       var akAll = attackT > 0 ? 1 - attackT / attackDur : 1
-      if (attackT > 0 && akAll >= 0.14 && akAll < 0.72 && this._attackKind !== 'sword' && this._attackKind !== 'smite') {
-        var ak = (akAll - 0.14) / 0.58 // 0->1 挥砍进度，与挥砍帧同窗
+      if (attackT > 0 && akAll >= 0.14 && akAll < 0.60 && this._attackKind !== 'sword' && this._attackKind !== 'smite') {
+        var ak = (akAll - 0.14) / 0.46 // 0->1 挥砍进度，与挥砍帧同窗
         var aimA = this._attackAim || 0
         var sweep = -1.15 + ak * 2.3
         ctx.save()

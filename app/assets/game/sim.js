@@ -1740,12 +1740,20 @@
       m = 1
     }
     var sp = p.speedBase * p.speedMul
-    p.vx = ix * sp
-    p.vy = iy * sp
+    // 起停惯性：旧版速度瞬间 0<->满速、反向瞬间翻转，角色像被拖着滑、
+    // 步态相位却按满速推进，起步第一步就滑步。速度以约 50ms 时间常数
+    // 逼近目标（起步渐快、停步小滑收住、反向先减速再加速），
+    // 步态相位按实际移动距离推进，脚步与地面速度始终一致。
+    var vk = 1 - Math.exp(-dt * 20)
+    p.vx += (ix * sp - p.vx) * vk
+    p.vy += (iy * sp - p.vy) * vk
+    if (m === 0 && Math.hypot(p.vx, p.vy) < 2) { p.vx = 0; p.vy = 0 }
     p.x += p.vx * dt
     p.y += p.vy * dt
-    // 移动量平滑（渲染层浮动/倾斜幅度随之渐入渐出，停步不硬切）
-    p.moveAmt = (p.moveAmt || 0) + (m - (p.moveAmt || 0)) * Math.min(1, dt * 10)
+    // 移动量按实际速度占比（渲染层浮动/倾斜幅度随真实速度渐入渐出，
+    // 停步滑行段步伐自然变小收住，不硬切成立绘）
+    var spdFrac = sp > 0 ? Math.min(1, Math.hypot(p.vx, p.vy) / sp) : 0
+    p.moveAmt = (p.moveAmt || 0) + (spdFrac - (p.moveAmt || 0)) * Math.min(1, dt * 14)
     // 步态相位按实际移动距离推进：步频与移速严格匹配，不滑步不漂移
     var movedDist = Math.hypot(p.vx, p.vy) * dt
     if (movedDist > 0) p.walkPhase += (movedDist / (STRIDE[s.job] || 64)) * TAU
