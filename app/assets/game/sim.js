@@ -1126,7 +1126,7 @@
     p.attackAim = angle
     if (Math.cos(angle) > 0.08) p.face = 1
     else if (Math.cos(angle) < -0.08) p.face = -1
-    p.atkFaceT = 0.38
+    p.atkFaceT = 0.32
     p.attackSeq++
     p.attackKind = kind
   }

@@ -486,7 +486,7 @@
         ctx.beginPath()
         ctx.arc(f.x, f.y - 6, f.range * 0.94, sweepA - dirS * 0.55, sweepA)
         ctx.stroke()
-        ctx.strokeStyle = 'rgba(255,255,255,' + (k * 0.65).toFixed(3) + ')'
+        ctx.strokeStyle = 'rgba(255,255,255,' + (k * 0.45).toFixed(3) + ')'
         ctx.lineWidth = 2
         ctx.beginPath()
         ctx.arc(f.x, f.y - 6, f.range * 0.94, sweepA - dirS * 0.4, sweepA)
@@ -618,7 +618,9 @@
     var boss = e.type === 'boss'
     // 尺寸：按碰撞半径放大，Boss 更具压迫感；宽高比保持原图
     var H = r * (boss ? 3.1 : e.type === 'elite' || e.type === 'healer' ? 2.9 : 2.7)
-    var W = H * img.naturalWidth / img.naturalHeight
+    // 素材四周带 10% 透明安全边距：绘制尺寸放大 1.2 倍保持本体大小不变，边缘不再贴边像被裁剪
+    var DH = H * 1.2
+    var W = DH * img.naturalWidth / img.naturalHeight
     // 动态：呼吸浮动 + 朝玩家方向微倾；特殊状态各有演出
     var bob = Math.sin(time * (e.type === 'bat' ? 9 : 5) + e.wob) * r * (e.type === 'bat' || e.type === 'elite' ? 0.14 : 0.06)
     var squash = 1 + Math.sin(time * 6 + e.wob) * (e.type === 'slime' ? 0.07 : 0.02)
@@ -631,15 +633,14 @@
       ctx.lineWidth = 3
       ctx.beginPath(); ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2); ctx.stroke()
     }
-    ctx.translate(0, r * 0.92 + bob)
+    ctx.translate(0, r * 0.92 + bob + H * 0.1) // 补偿底部安全边距，脚底仍贴阴影
     ctx.scale(face / squash, squash)
-    if (e.flash > 0) { try { ctx.filter = 'brightness(2.1) saturate(0.35)' } catch (err) {} }
+    if (e.flash > 0) { try { ctx.filter = 'brightness(1.65) saturate(0.45)' } catch (err) {} }
     else if (e.burnT > 0) { try { ctx.filter = 'brightness(1.15) saturate(1.35) hue-rotate(-10deg)' } catch (err) {} }
     else if (e.frostT > 0) { try { ctx.filter = 'brightness(1.12) saturate(0.7) hue-rotate(12deg)' } catch (err) {} }
     else if (e.type === 'bomber' && e.atkCd <= 0) { try { ctx.filter = 'brightness(1.25) saturate(1.5)' } catch (err) {} }
-    ctx.shadowColor = 'rgba(18,12,38,0.40)'
-    ctx.shadowBlur = boss ? 3.5 : 2
-    ctx.drawImage(img, -W / 2, -H, W, H)
+    // 不用 shadowBlur：会糊边发灰；地面投影椭圆已足够分离背景
+    ctx.drawImage(img, -W / 2, -DH, W, DH)
     ctx.restore()
     // Boss 名牌（与旧版一致的位置与配色）
     if (e.bossName) {
@@ -1884,14 +1885,21 @@
       var k = Math.min(1, Math.max(0, 1 - o.attackT / dur)) // 0->1 攻击进度
       // 蓄力先微微后撤（k<0.4），挥砍再快速前冲回落，方向严格对准目标
       var thrust
-      if (k < 0.4) thrust = -0.3 * Math.sin(k / 0.4 * Math.PI * 0.5)
-      else thrust = Math.sin((k - 0.4) / 0.6 * Math.PI)
+      if (k < 0.26) thrust = -0.3 * Math.sin(k / 0.26 * Math.PI * 0.5)
+      else thrust = Math.sin((k - 0.26) / 0.74 * Math.PI)
       var lungeAmt = o.attackKind === 'sword' ? 10 : o.attackKind === 'smite' ? 6 : 7
       lungeX = Math.cos(o.aim || 0) * thrust * lungeAmt
       lungeY = Math.sin(o.aim || 0) * thrust * lungeAmt * 0.55
       bob = -Math.max(0, thrust) * 1.4 + Math.min(0, thrust) * 0.7
       tilt = thrust * 0.07
       squash = 1 + thrust * 0.03
+      // 边走边打：叠加步态浮动/摇摆，攻击姿势不再冻结滑行（剑士攻速快最明显）
+      if (blend > 0.02) {
+        var liftA = Math.abs(Math.sin(phase))
+        bob -= Math.pow(liftA, 1.4) * mo.bob * blend * 0.75
+        swayX = Math.sin(phase) * mo.sway * blend * 0.7
+        tilt += Math.sin(phase) * mo.tilt * blend * 0.7
+      }
     } else if (blend > 0.02) {
       // 走路：脚步落地（phase 整数倍 pi）时身体最低并微压扁，腾空时升起；
       // 幅度随移动量渐入渐出，停步自然收住，不硬切不漂浮
@@ -1906,10 +1914,14 @@
       tilt = Math.sin((o.time || 0) * 1.7) * 0.012
       squash = 1 + Math.sin((o.time || 0) * 2.2) * 0.008
     }
+    // 上下移动纵深感：朝下（近）微放大、朝上（远）微缩小，以脚底为锚不飘移；
+    // 横向移动身体向行进方向微倾，后退/转向不再像倒着滑
+    var depth = 1 + (o.moveY || 0) * 0.035 * blend
+    tilt += (o.moveX || 0) * 0.028 * blend * face
     ctx.save()
     ctx.translate(lungeX + swayX, 19 + bob + lungeY) // 锚点=脚底，与脚下光圈中心（R*1.42≈18.5）贴合，不悬空
     ctx.rotate(tilt * face)
-    ctx.scale(faceX, squash)
+    ctx.scale(faceX * depth, squash * depth)
     if (o.hurt) { try { ctx.filter = 'brightness(1.22) saturate(0.8)' } catch (e) {} }
     // 不用 shadowBlur：会把精灵边缘糊成一团；地面投影椭圆已足够分离背景
     if (useSheet) {
@@ -1918,7 +1930,7 @@
       if (attacking) {
         // 蓄力帧(4) -> 挥砍帧(5) 在发力点直接切换，靠突进曲线衔接，不做交叉淡化重影
         var ak2 = Math.min(1, Math.max(0, 1 - o.attackT / (o.attackDur || 0.34)))
-        frame = ak2 < 0.4 ? 4 : 5
+        frame = ak2 < 0.26 ? 4 : 5
       } else {
         // 走路 4 帧：相位由移动距离驱动（sim 层），单帧直切无重影
         frame = Math.floor(phase / (Math.PI / 2)) % 4
@@ -2059,7 +2071,7 @@
       this._attackAim = p.attackAim || 0
       this._attackKind = p.attackKind || ''
     }
-    var attackDur = this._attackKind === 'sword' ? 0.3 : this._attackKind === 'smite' ? 0.42 : 0.34
+    var attackDur = this._attackKind === 'sword' ? 0.26 : this._attackKind === 'smite' ? 0.38 : 0.3
     var attackT = Math.max(0, attackDur - (time - this._attackStart))
 
     if (!blink) {
@@ -2072,6 +2084,8 @@
         aim: attackT > 0 ? this._attackAim : (p.aim || 0),
         moving: moving,
         moveBlend: moveBlend,
+        moveX: (p.speedBase * p.speedMul) > 0 ? Math.max(-1, Math.min(1, p.vx / (p.speedBase * p.speedMul))) : 0,
+        moveY: (p.speedBase * p.speedMul) > 0 ? Math.max(-1, Math.min(1, p.vy / (p.speedBase * p.speedMul))) : 0,
         walkPhase: p.walkPhase || 0,
         hurt: hurt,
         time: time
