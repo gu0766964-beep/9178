@@ -232,5 +232,34 @@ console.log('--- 7) 新被动「霜缚」命中减速 ---')
   check(Sim.PASSIVES.frost && Sim.PASSIVES.frost.max === 6, '霜缚已进入被动池')
 })()
 
+
+console.log('--- 8) 新被动「灼华」命中点燃 ---')
+;(function () {
+  function mk(burn) {
+    var s = Sim.create({ seed: 43, view: { w: 420, h: 820 } })
+    s.passives.burn = burn
+    s.weapons = {}; s.weaponOrder = []
+    s.waveActive = true; s.spawnQueue = []
+    s.player.x = 0; s.player.y = 0
+    var e = { id: 999004, type: 'slime', x: 300, y: 0, hp: 100000, maxHp: 100000, r: 12,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+    s.enemies.push(e)
+    return { s: s, e: e }
+  }
+  var a = mk(0), b = mk(6)
+  Sim.damageEnemy(a.s, a.e, 10, 0, 0, 'knife')
+  Sim.damageEnemy(b.s, b.e, 10, 0, 0, 'knife')
+  check(b.e.burnT > 0 && b.e.burnLvl === 6, '灼华命中附带点燃状态')
+  check(!a.e.burnT, '无灼华不点燃')
+  var hpA = a.e.hp, hpB = b.e.hp
+  for (var i = 0; i < 120; i++) { Sim.step(a.s, 1/60, {x:0,y:0}); Sim.step(b.s, 1/60, {x:0,y:0}) }
+  check(b.e.hp < hpB - 20, '灼华持续灼烧掉血（2秒 ' + Math.round(hpB - b.e.hp) + '）')
+  check(Math.abs(a.e.hp - hpA) < 0.001, '无灼华敌人不持续掉血')
+  check(Sim.PASSIVES.burn && Sim.PASSIVES.burn.max === 6, '灼华已进入被动池')
+})()
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

@@ -595,6 +595,7 @@
     ctx.translate(0, r * 0.92 + bob)
     ctx.scale(face / squash, squash)
     if (e.flash > 0) { try { ctx.filter = 'brightness(2.1) saturate(0.35)' } catch (err) {} }
+    else if (e.burnT > 0) { try { ctx.filter = 'brightness(1.15) saturate(1.35) hue-rotate(-10deg)' } catch (err) {} }
     else if (e.frostT > 0) { try { ctx.filter = 'brightness(1.12) saturate(0.7) hue-rotate(12deg)' } catch (err) {} }
     else if (e.type === 'bomber' && e.atkCd <= 0) { try { ctx.filter = 'brightness(1.25) saturate(1.5)' } catch (err) {} }
     ctx.shadowColor = 'rgba(255,250,235,0.55)'
@@ -664,6 +665,22 @@
         var fang = time * 2.4 + e.wob + fi * (Math.PI * 2 / 3)
         var fx = Math.cos(fang) * r * 1.05, fy = Math.sin(fang) * r * 0.42 + r * 0.78
         ctx.beginPath(); ctx.arc(fx, fy, 1.8, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+    // 灼华：脚下暖橙火圈 + 上升火星（与弓箭手蜂蜜金/忍者樱粉暖色呼应，不遮挡本体）
+    if (e.burnT > 0) {
+      var ba = Math.min(1, e.burnT / 0.6)
+      ctx.strokeStyle = 'rgba(255,140,50,' + (0.8 * ba) + ')'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.ellipse(0, r * 0.78, r * 1.05, r * 0.42, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      for (var bi = 0; bi < 4; bi++) {
+        var bph = (time * 1.4 + e.wob * 0.3 + bi * 0.25) % 1
+        var bx = Math.sin(e.wob + bi * 1.7) * r * 0.7
+        var by = r * 0.6 - bph * r * 1.9
+        ctx.fillStyle = 'rgba(255,' + Math.round(170 - bph * 70) + ',60,' + (0.9 * (1 - bph) * ba) + ')'
+        ctx.beginPath(); ctx.arc(bx, by, 3.2 - bph * 1.6, 0, Math.PI * 2); ctx.fill()
       }
     }
     var painted = drawPaintedEnemy(ctx, s, e, time)

@@ -299,6 +299,7 @@
     fortune: { key: 'fortune', name: '财运', icon: '💰', max: 6, desc: '金币掉落 +15%', unit: '金币' },
     blast: { key: 'blast', name: '爆裂', icon: '💥', max: 6, desc: '击杀敌人时引发小爆炸', unit: '爆炸' },
     frost: { key: 'frost', name: '霜缚', icon: '❄', max: 6, desc: '命中使敌人减速 6%（持续约1秒，Boss减半）', unit: '减速' },
+    burn: { key: 'burn', name: '灼华', icon: '🔥', max: 6, desc: '命中点燃敌人，每秒灼烧伤害随等级提升（Boss减半）', unit: '灼烧' },
   }
 
   /* ------------------------------------------------------------------ *
@@ -662,7 +663,7 @@
       effects: [],
       weapons: {},
       weaponOrder: [],
-      passives: { atk: 0, move: 0, hp: 0, cd: 0, pickup: 0, regen: 0, insight: 0, swift: 0, life: 0, crit: 0, grow: 0, thorn: 0, ward: 0, fortune: 0, blast: 0, frost: 0 },
+      passives: { atk: 0, move: 0, hp: 0, cd: 0, pickup: 0, regen: 0, insight: 0, swift: 0, life: 0, crit: 0, grow: 0, thorn: 0, ward: 0, fortune: 0, blast: 0, frost: 0, burn: 0 },
       stats: { kills: 0, damage: 0, levels: 0, bosses: 0, maxCombo: 0 },
       camera: { x: 0, y: 0, shake: 0 },
       // 波次系统：wave 当前波（0 = 还没开始）；waveActive 是否在刷怪；
@@ -774,13 +775,20 @@
     e.flash = 0.12
     // 霜缚被动：命中附带减速（每级 -6% 移速、持续 1+0.25*级 秒；Boss 减速效果减半，见移动处）
     var pf = s.passives.frost || 0
-    if (pf > 0 && kind !== 'blast' && kind !== 'thorn') {
+    if (pf > 0 && kind !== 'blast' && kind !== 'thorn' && kind !== 'burn') {
       e.frostLvl = pf
       e.frostT = Math.max(e.frostT || 0, 1 + 0.25 * pf)
     }
+    // 灼华被动：命中点燃（每级每秒 5+4*级 灼烧、持续 2+0.3*级 秒，刷新不叠层；Boss 灼烧减半，见 tick 处）
+    var pb2 = s.passives.burn || 0
+    if (pb2 > 0 && kind !== 'blast' && kind !== 'thorn' && kind !== 'burn') {
+      e.burnLvl = pb2
+      e.burnT = Math.max(e.burnT || 0, 2 + 0.3 * pb2)
+      if (!e.burnAcc) e.burnAcc = 0
+    }
     s.stats.damage += dmg
     if (kind !== 'aura' && s.rng() < 0.5) {
-      pushText(s, e.x + (s.rng() - 0.5) * 10, e.y - e.r - 4, Math.round(dmg), isCrit || kind === 'crit' ? '#ffd166' : '#ffffff', 0.55)
+      pushText(s, e.x + (s.rng() - 0.5) * 10, e.y - e.r - 4, Math.round(dmg), isCrit || kind === 'crit' ? '#ffd166' : kind === 'burn' ? '#ff9a3d' : '#ffffff', 0.55)
     }
     if (e.hp <= 0) killEnemy(s, e)
   }
@@ -1940,6 +1948,17 @@
       if (e.frostT > 0) {
         frostF = 1 - Math.min(0.36, 0.06 * (e.frostLvl || 1)) * (e.type === 'boss' ? 0.5 : 1)
         e.frostT -= dt
+      }
+      // 灼华灼烧 tick：每 0.5 秒结算一次（Boss 减半），kind='burn' 不再触发霜缚/灼华刷新
+      if (e.burnT > 0) {
+        e.burnT -= dt
+        e.burnAcc = (e.burnAcc || 0) + dt
+        if (e.burnAcc >= 0.5 && e.hp > 0) {
+          e.burnAcc -= 0.5
+          var burnDps = (5 + 4 * (e.burnLvl || 1)) * (e.type === 'boss' ? 0.5 : 1)
+          damageEnemy(s, e, burnDps * 0.5, e.x, e.y, 'burn')
+          if (e.hp <= 0) continue
+        }
       }
       e.x += (chaseX + sepX + e.kx) * slowF * frostF * dt
       e.y += (chaseY + sepY + e.ky) * slowF * frostF * dt
