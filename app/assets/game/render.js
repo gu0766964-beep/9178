@@ -1674,7 +1674,7 @@
     ctx.clearRect(0, 0, w, h)
     var img = (typeof JOB_SPRITES !== 'undefined' && JOB_SPRITES[jobId]) || null
     if (img && img.complete && img.naturalWidth) {
-      var JOB_COLOR2 = { ranger: '190,24,60', mage: '79,70,229', guardian: '96,165,250', assassin: '167,139,250', hunter: '245,197,66' }
+      var JOB_COLOR2 = { ranger: '220,38,38', mage: '167,139,250', guardian: '96,165,250', assassin: '244,114,182', hunter: '245,197,66' }
       var jc2 = JOB_COLOR2[jobId] || JOB_COLOR2.ranger
       ctx.save()
       // 职业色柔光底 + 地面光圈，衬托立绘
@@ -1815,7 +1815,7 @@
 
     // 光环：按职业主色，让明亮新角色在暗色战场里醒目
     var JOB_GLOW = { ranger: 'red', mage: 'purple', guardian: 'cyan', assassin: 'purple', hunter: 'gold' }
-    var JOB_COLOR = { ranger: '190,24,60', mage: '79,70,229', guardian: '96,165,250', assassin: '167,139,250', hunter: '245,197,66' }
+    var JOB_COLOR = { ranger: '220,38,38', mage: '167,139,250', guardian: '96,165,250', assassin: '244,114,182', hunter: '245,197,66' }
     var jc = JOB_COLOR[s.job] || JOB_COLOR.ranger
     ctx.globalAlpha = 0.55
     ctx.drawImage(this.glow[JOB_GLOW[s.job] || 'green'], -40, -40, 80, 80)
