@@ -856,7 +856,7 @@
     s.stats.damage += dmg
     var meleeHit = kind === 'sword' || kind === 'smite'
     if (kind !== 'aura' && (meleeHit || s.rng() < 0.5)) {
-      pushText(s, e.x + (s.rng() - 0.5) * 10, e.y - e.r - 4, Math.round(dmg), isCrit || kind === 'crit' ? '#ffd166' : kind === 'burn' ? '#ff9a3d' : kind === 'sword' ? '#cfe0ff' : kind === 'smite' ? '#ffe1a8' : '#ffffff', meleeHit ? 0.65 : 0.55)
+      pushText(s, e.x + (s.rng() - 0.5) * 10, e.y - e.r - 4, Math.round(dmg), isCrit || kind === 'crit' ? '#ffd166' : kind === 'burn' ? '#ff9a3d' : kind === 'sword' ? '#cfe0ff' : kind === 'smite' ? '#ffe1a8' : '#ffffff', meleeHit ? 0.65 : 0.55, isCrit || kind === 'crit' ? 19 : meleeHit ? 15 : 13)
     }
     if (e.hp <= 0) killEnemy(s, e)
   }
@@ -943,8 +943,8 @@
     if (s.particles.length > 520) s.particles.splice(0, s.particles.length - 520)
   }
 
-  function pushText(s, x, y, value, color, life) {
-    s.texts.push({ x: x, y: y, value: value, color: color || '#fff', life: life || 0.6, max: life || 0.6 })
+  function pushText(s, x, y, value, color, life, size) {
+    s.texts.push({ x: x, y: y, value: value, color: color || '#fff', life: life || 0.6, max: life || 0.6, size: size || 13 })
     if (s.texts.length > 56) s.texts.shift()
   }
 
@@ -1223,6 +1223,12 @@
     return true
   }
 
+  // 弹道出发点=武器高度：玩家坐标在裙摆/腰部，弹丸从坐标原点飞出像从裙子
+  // 里钻出来；出发点抬到手部武器高并沿瞄准方向探出，轨迹与命中判定不变
+  function muzzle(p, a) {
+    return { x: p.x + Math.cos(a) * 15, y: p.y - 15 + Math.sin(a) * 7 }
+  }
+
   function fireKnife(s) {
     var w = s.weapons.knife
     var st = WEAPONS.knife.stat(w.level)
@@ -1235,10 +1241,11 @@
     for (var i = 0; i < st.count; i++) {
       var off = (i - (st.count - 1) / 2) * st.spread
       var a = baseA + off
+      var mz = muzzle(p, a)
       s.bullets.push({
         kind: 'knife',
-        x: p.x,
-        y: p.y,
+        x: mz.x,
+        y: mz.y,
         vx: Math.cos(a) * st.speed,
         vy: Math.sin(a) * st.speed,
         r: 6,
@@ -1300,12 +1307,13 @@
     var p = s.player
     var mt = nearestEnemy(s, p.x, p.y, 1300)
     if (mt) noteAttack(s, Math.atan2(mt.y - p.y, mt.x - p.x), 'missile')
+    var mz2 = muzzle(p, mt ? Math.atan2(mt.y - p.y, mt.x - p.x) : (p.face < 0 ? Math.PI : 0))
     for (var i = 0; i < st.count; i++) {
       var a = s.rng() * TAU
       s.bullets.push({
         kind: 'missile',
-        x: p.x,
-        y: p.y,
+        x: mz2.x,
+        y: mz2.y,
         vx: Math.cos(a) * st.speed * 0.5,
         vy: Math.sin(a) * st.speed * 0.5,
         r: 6,
@@ -1342,8 +1350,9 @@
     for (var i = 0; i < st.count; i++) {
       var off = (i - (st.count - 1) / 2) * st.spread
       var a = baseA + off
+      var mz3 = muzzle(p, a)
       s.bullets.push({
-        kind: 'shard', x: p.x, y: p.y,
+        kind: 'shard', x: mz3.x, y: mz3.y,
         vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed,
         r: 5, dmg: st.dmg, pierce: st.pierce, life: 1.2, hits: [], angle: a,
       })
@@ -1768,9 +1777,13 @@
     s.fireHeld = firing
 
     // ---- 摄像机 ----
+    // 移动方向小幅前探（约 26px，平滑渐入渐出）：跑动时前方视野多一点，
+    // 角色不再死钉屏幕正中；停步后前探自动收回，镜头回到角色身上
     var cam = s.camera
-    cam.x += (p.x - cam.x) * Math.min(1, dt * 9)
-    cam.y += (p.y - cam.y) * Math.min(1, dt * 9)
+    cam.lx = (cam.lx || 0) + (ix * 26 - (cam.lx || 0)) * Math.min(1, dt * 3.2)
+    cam.ly = (cam.ly || 0) + (iy * 26 - (cam.ly || 0)) * Math.min(1, dt * 3.2)
+    cam.x += (p.x + cam.lx - cam.x) * Math.min(1, dt * 9)
+    cam.y += (p.y + cam.ly - cam.y) * Math.min(1, dt * 9)
     if (cam.shake > 0) cam.shake = Math.max(0, cam.shake - dt * 26)
 
     // ---- 波次推进 ----

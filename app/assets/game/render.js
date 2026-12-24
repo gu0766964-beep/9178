@@ -153,6 +153,9 @@
     }
 
     // 粒子（在敌人下层；实体过多时降级，保帧率）
+    // 注：es_len 必须先赋值再判断，旧版 var 提升使判断恒为真、降级从未生效
+    var es = s.enemies
+    var es_len = es.length
     var parts = s.particles
     if (es_len < 130) {
       for (var pi = 0; pi < parts.length; pi++) {
@@ -169,8 +172,6 @@
     }
 
     // 敌人
-    var es = s.enemies
-    var es_len = es.length
     this._aimLockId = s.aimLockId || 0
     // LOD：敌人越多模型越简（血条/蓄力警示/准星等玩法信息不受影响）
     this._lod = es_len >= 140 ? 2 : es_len >= 70 ? 1 : 0
@@ -233,15 +234,13 @@
         ctx.save()
         ctx.translate(bl.x, bl.y)
         ctx.rotate(bl.angle || 0)
-        ctx.shadowColor = 'rgba(190,150,255,0.9)'
-        ctx.shadowBlur = 10
+        // 不用 shadowBlur：每发子弹逐帧模糊合成掉帧且糊边，光晕图已足够
         ctx.fillStyle = '#e9dcff'
         ctx.beginPath()
         ctx.arc(0, 0, 14, Math.PI * 0.32, Math.PI * 1.68)
         ctx.arc(6.5, 0, 11.5, Math.PI * 1.62, Math.PI * 0.38, true)
         ctx.closePath()
         ctx.fill()
-        ctx.shadowBlur = 0
         ctx.fillStyle = 'rgba(255,255,255,0.45)'
         ctx.beginPath()
         ctx.arc(-9, -6, 2.2, 0, Math.PI * 2)
@@ -255,8 +254,6 @@
         ctx.save()
         ctx.translate(bl.x, bl.y)
         ctx.rotate(bl.angle || 0)
-        ctx.shadowColor = 'rgba(255,150,190,0.9)'
-        ctx.shadowBlur = 8
         ctx.fillStyle = '#ffb7d5'
         ctx.beginPath()
         ctx.moveTo(13, 0)
@@ -265,7 +262,6 @@
         ctx.quadraticCurveTo(4, 8, 13, 0)
         ctx.closePath()
         ctx.fill()
-        ctx.shadowBlur = 0
         ctx.fillStyle = 'rgba(255,250,240,0.9)'
         ctx.beginPath()
         ctx.ellipse(2, -1.5, 6, 2.2, -0.25, 0, Math.PI * 2)
@@ -527,25 +523,24 @@
     // 玩家
     this.drawPlayer(ctx, s, time)
 
-    // 飘字（性能：font 只设一次，按颜色分桶，减少状态切换）
+    // 飘字：深色描边保证压在亮色角色/敌人身上也看得清；暴击字号更大，
+    // 出现瞬间小幅弹出（0.09s），之后上飘淡出。飘字上限 56，逐条设字体可接受
     var ts = s.texts
     if (ts.length) {
       ctx.textAlign = 'center'
-      ctx.font = 'bold 13px system-ui, sans-serif'
-      var buckets = { _: [] }
+      ctx.lineJoin = 'round'
+      ctx.strokeStyle = 'rgba(10,12,24,0.85)'
       for (var ti = 0; ti < ts.length; ti++) {
         var t = ts[ti]
-        var ta = Math.min(1, t.life / t.max)
-        ;(buckets[t.color] || (buckets[t.color] = [])).push(t, ta)
-      }
-      for (var bc in buckets) {
-        if (bc === '_') continue
-        var arr = buckets[bc]
-        ctx.fillStyle = bc
-        for (var bi = 0; bi < arr.length; bi += 2) {
-          ctx.globalAlpha = arr[bi + 1]
-          ctx.fillText(String(arr[bi].value), arr[bi].x, arr[bi].y)
-        }
+        var age = t.max - t.life
+        var pop = age < 0.09 ? 0.65 + 0.35 * (age / 0.09) : 1
+        var fs = Math.max(9, Math.round((t.size || 13) * pop))
+        ctx.font = 'bold ' + fs + 'px system-ui, sans-serif'
+        ctx.lineWidth = Math.max(2.5, fs * 0.22)
+        ctx.globalAlpha = Math.min(1, t.life / (t.max * 0.45))
+        ctx.strokeText(String(t.value), t.x, t.y)
+        ctx.fillStyle = t.color
+        ctx.fillText(String(t.value), t.x, t.y)
       }
       ctx.globalAlpha = 1
     }
@@ -616,6 +611,35 @@
     ENEMY_SPRITES[id] = img
   })
 
+  // 敌人状态色（受击闪白/灼华/霜缚/自爆红胀）预烘焙缓存：
+  // 旧版每只敌人每帧套 ctx.filter，怪多且大面积灼烧/霜缚时安卓 WebView
+  // 逐只做滤镜合成，帧率掉下来角色移动就跟着一顿一顿。
+  // 改为每种敌人每种状态只烘焙一次贴图，之后直接 drawImage，画面效果不变。
+  var ENEMY_TINTS = {
+    flash:  { filter: 'brightness(1.65) saturate(0.45)', overlay: 'rgba(255,255,255,0.55)' },
+    burn:   { filter: 'brightness(1.15) saturate(1.35) hue-rotate(-10deg)', overlay: 'rgba(255,120,40,0.22)' },
+    frost:  { filter: 'brightness(1.12) saturate(0.7) hue-rotate(12deg)', overlay: 'rgba(140,210,255,0.28)' },
+    bomber: { filter: 'brightness(1.25) saturate(1.5)', overlay: 'rgba(255,60,60,0.25)' },
+  }
+  var ENEMY_TINT_CACHE = {}
+  function enemyTintSprite(id, img, kind) {
+    var key = id + ':' + kind
+    if (ENEMY_TINT_CACHE[key]) return ENEMY_TINT_CACHE[key]
+    var c = document.createElement('canvas')
+    c.width = img.naturalWidth; c.height = img.naturalHeight
+    var g = c.getContext('2d')
+    var t = ENEMY_TINTS[kind]
+    try { g.filter = t.filter } catch (err) {}
+    g.drawImage(img, 0, 0)
+    if (!g.filter || g.filter === 'none') { // 不支持 ctx.filter 的环境：同色叠加近似
+      g.globalCompositeOperation = 'source-atop'
+      g.fillStyle = t.overlay
+      g.fillRect(0, 0, c.width, c.height)
+    }
+    ENEMY_TINT_CACHE[key] = c
+    return c
+  }
+
   function drawPaintedEnemy(ctx, s, e, time) {
     var id = e.type === 'boss' ? 'boss-' + (e.kind || 'king') : e.type
     var img = ENEMY_SPRITES[id]
@@ -645,12 +669,12 @@
     ctx.translate(0, r * 0.92 + bob + H * 0.1) // 补偿底部安全边距，脚底仍贴阴影
     if (hitK > 0 && e.kx) ctx.rotate(Math.max(-0.14, Math.min(0.14, e.kx * 0.00045)) * hitK)
     ctx.scale(face / squash, squash)
-    if (e.flash > 0) { try { ctx.filter = 'brightness(1.65) saturate(0.45)' } catch (err) {} }
-    else if (e.burnT > 0) { try { ctx.filter = 'brightness(1.15) saturate(1.35) hue-rotate(-10deg)' } catch (err) {} }
-    else if (e.frostT > 0) { try { ctx.filter = 'brightness(1.12) saturate(0.7) hue-rotate(12deg)' } catch (err) {} }
-    else if (e.type === 'bomber' && e.atkCd <= 0) { try { ctx.filter = 'brightness(1.25) saturate(1.5)' } catch (err) {} }
+    // 状态色走预烘焙贴图（见 ENEMY_TINTS），不再逐只逐帧套 ctx.filter
+    var tintKind = e.flash > 0 ? 'flash' : e.burnT > 0 ? 'burn' : e.frostT > 0 ? 'frost'
+      : (e.type === 'bomber' && e.atkCd <= 0) ? 'bomber' : null
+    var drawImg = tintKind ? enemyTintSprite(id, img, tintKind) : img
     // 不用 shadowBlur：会糊边发灰；地面投影椭圆已足够分离背景
-    ctx.drawImage(img, -W / 2, -DH, W, DH)
+    ctx.drawImage(drawImg, -W / 2, -DH, W, DH)
     ctx.restore()
     // Boss 名牌（与旧版一致的位置与配色）
     if (e.bossName) {
@@ -1942,6 +1966,9 @@
     // 横向移动身体向行进方向微倾，后退/转向不再像倒着滑
     var depth = 1 + (o.moveY || 0) * 0.035 * blend
     tilt += (o.moveX || 0) * 0.028 * blend * face
+    // 上下方向攻击的纵深表达：身体永远直立不旋转（18:15 横躺教训），
+    // 朝下打微放大像扑向近处、朝上打微缩小像够向远处，方向一眼可读
+    if (attacking && thrust > 0) depth *= 1 + Math.sin(o.aim || 0) * 0.045 * thrust
     // 受击后仰：朝远离伤害源方向小幅后退+倾斜+微压扁，随 hurtFlash 衰减；
     // 脚底锚点与光圈不动，只动上身，不脱离地面
     var hurtK = o.hurtK || 0
@@ -1955,26 +1982,57 @@
     if (skew) ctx.transform(1, 0, skew, 1, 0, 0) // 脚底为锚的横向剪切：上身裙发滞后摆动，脚不滑
     if (o.hurt) { try { ctx.filter = 'brightness(' + (1 + 0.22 * (o.hurtK || 1)).toFixed(3) + ') saturate(0.8)' } catch (e) {} } // 闪白随衰减，不整段恒亮发白
     // 不用 shadowBlur：会把精灵边缘糊成一团；地面投影椭圆已足够分离背景
+    // 当前帧：走路/攻击走图集，待机走立绘
+    var frame = -1
     if (useSheet) {
-      var H = 88, W = H * SHEET_CELL_W / SHEET_CELL_H // 含边距的绘制高，角色本体与旧版同大但四周有呼吸空间
-      var frame
       if (attacking) {
-        // 蓄力帧(4) -> 挥砍帧(5) 只占发力中段 -> 收招回走路帧；
+        // 蓄力帧(4) 只占起手一瞬 -> 挥砍帧(5) 对齐即时命中的时刻 -> 收招回走路帧；
+        // 伤害在出手瞬间已结算，旧版蓄力占 30%（约 90ms）会显得打完才挥手，
         // 挥砍帧是蹲身姿势，久停会像倒在地上（18:15 录屏圣骑士）
         var ak2 = Math.min(1, Math.max(0, 1 - o.attackT / (o.attackDur || 0.34)))
-        if (ak2 < 0.3) frame = 4
-        else if (ak2 < 0.8) frame = 5
+        if (ak2 < 0.14) frame = 4
+        else if (ak2 < 0.72) frame = 5
         else { frame = Math.floor(phase / (Math.PI / 2)) % 4; if (frame < 0) frame += 4 }
       } else {
         // 走路 4 帧：相位由移动距离驱动（sim 层），单帧直切无重影
         frame = Math.floor(phase / (Math.PI / 2)) % 4
         if (frame < 0) frame += 4
       }
-      var fs = (FRAME_SCALE[jobId] && FRAME_SCALE[jobId][frame]) || 1
-      ctx.drawImage(sheet, frame * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W * fs / 2, -H * fs * SHEET_FEET_Y / SHEET_CELL_H, W * fs, H * fs)
+    }
+    function drawPose(fr, alpha) {
+      if (alpha <= 0) return
+      ctx.save()
+      if (alpha < 1) ctx.globalAlpha *= alpha
+      if (fr >= 0 && sheet && sheet.complete && sheet.naturalWidth) {
+        var H = 88, W = H * SHEET_CELL_W / SHEET_CELL_H // 含边距的绘制高，角色本体与旧版同大但四周有呼吸空间
+        var fs = (FRAME_SCALE[jobId] && FRAME_SCALE[jobId][fr]) || 1
+        ctx.drawImage(sheet, fr * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W * fs / 2, -H * fs * SHEET_FEET_Y / SHEET_CELL_H, W * fs, H * fs)
+      } else if (img && img.complete && img.naturalWidth) {
+        var H2 = 88 * PORTRAIT_SCALE, W2 = H2 * img.naturalWidth / img.naturalHeight
+        ctx.drawImage(img, -W2 / 2 + (PORTRAIT_DX[jobId] || 0), -H2 * PORTRAIT_FEET_FRAC, W2, H2)
+      }
+      ctx.restore()
+    }
+    // 姿势大类切换（待机立绘 <-> 走路/攻击图集）短淡化 0.09s：
+    // 起步/停步/出手/收招不再整个人硬切一帧；走路帧之间仍直切不重影，
+    // 只有大类切换才淡化，且两姿势重心脚底已对齐，不会飘。
+    var poseKind = frame >= 0 ? 'sheet' : 'portrait'
+    var nowT = o.time || 0
+    if (drawPaintedGirl._poseKind === undefined || drawPaintedGirl._poseJob !== jobId || nowT < drawPaintedGirl._poseAt) { // 新局 time 归零时重置，避免淡化卡住
+      drawPaintedGirl._poseKind = poseKind; drawPaintedGirl._poseJob = jobId
+      drawPaintedGirl._posePrev = poseKind; drawPaintedGirl._poseAt = -9; drawPaintedGirl._posePrevFrame = frame
+    } else if (poseKind !== drawPaintedGirl._poseKind) {
+      drawPaintedGirl._posePrev = drawPaintedGirl._poseKind
+      drawPaintedGirl._posePrevFrame = drawPaintedGirl._poseFrame
+      drawPaintedGirl._poseKind = poseKind; drawPaintedGirl._poseAt = nowT
+    }
+    drawPaintedGirl._poseFrame = frame
+    var fadeK = Math.min(1, Math.max(0, (nowT - drawPaintedGirl._poseAt) / 0.09))
+    if (fadeK < 1 && drawPaintedGirl._posePrev !== poseKind) {
+      drawPose(drawPaintedGirl._posePrev === 'sheet' ? drawPaintedGirl._posePrevFrame : -1, 1 - fadeK)
+      drawPose(frame, fadeK)
     } else {
-      var H2 = 88 * PORTRAIT_SCALE, W2 = H2 * img.naturalWidth / img.naturalHeight
-      ctx.drawImage(img, -W2 / 2 + (PORTRAIT_DX[jobId] || 0), -H2 * PORTRAIT_FEET_FRAC, W2, H2)
+      drawPose(frame, 1)
     }
     ctx.restore()
     return true
@@ -2029,9 +2087,9 @@
     var thrust = 0, lungeX = 0, lungeY = 0
     if (attackT > 0) {
       var ak0 = Math.min(1, Math.max(0, 1 - attackT / attackDur)) // 0->1 攻击进度
-      // 蓄力先微微后撤（k<0.26），挥砍再快速前冲回落，方向严格对准目标
-      if (ak0 < 0.26) thrust = -0.3 * Math.sin(ak0 / 0.26 * Math.PI * 0.5)
-      else thrust = Math.sin((ak0 - 0.26) / 0.74 * Math.PI)
+      // 蓄力先微微后撤（k<0.14，与蓄力帧同步），挥砍再快速前冲回落，方向严格对准目标
+      if (ak0 < 0.14) thrust = -0.3 * Math.sin(ak0 / 0.14 * Math.PI * 0.5)
+      else thrust = Math.sin((ak0 - 0.14) / 0.86 * Math.PI)
       var lungeAmt = this._attackKind === 'sword' ? 10 : this._attackKind === 'smite' ? 6 : 7
       lungeX = Math.cos(this._attackAim || 0) * thrust * lungeAmt
       lungeY = Math.sin(this._attackAim || 0) * thrust * lungeAmt * 0.55
@@ -2151,8 +2209,9 @@
       }
       if (!drawPaintedGirl(ctx, s.job, opts)) drawAnimeGirl(ctx, s.job, opts)
       // 攻击弧光（非近战）：沿锁定目标方向扫过职业色光弧；近战由 slash 特效呈现
-      if (attackT > 0 && attackT < attackDur * 0.62 && this._attackKind !== 'sword' && this._attackKind !== 'smite') {
-        var ak = 1 - attackT / (attackDur * 0.62) // 0->1 挥砍进度
+      var akAll = attackT > 0 ? 1 - attackT / attackDur : 1
+      if (attackT > 0 && akAll >= 0.14 && akAll < 0.72 && this._attackKind !== 'sword' && this._attackKind !== 'smite') {
+        var ak = (akAll - 0.14) / 0.58 // 0->1 挥砍进度，与挥砍帧同窗
         var aimA = this._attackAim || 0
         var sweep = -1.15 + ak * 2.3
         ctx.save()

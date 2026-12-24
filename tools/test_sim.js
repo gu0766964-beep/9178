@@ -424,5 +424,54 @@ console.log('--- 11) 受击后仰方向 ---')
 })()
 
 
+console.log('--- 12) 弹道出发点在武器高度 ---')
+;(function () {
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 10, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  var s = Sim.create({ seed: 41, view: { w: 420, h: 820 }, job: 'assassin' })
+  s.waveActive = true; s.spawnQueue = []
+  s.weapons = { knife: { level: 1, timer: 0 } }; s.weaponOrder = ['knife']
+  s.enemies.push(dummy(940001, 200, 0))
+  Sim.step(s, 1/60, { x: 0, y: 0 })
+  var b = s.bullets[0]
+  check(!!b && b.y < s.player.y - 8 && b.x > s.player.x,
+    '飞刀从武器高度出发而非裙摆（dy=' + (b ? (b.y - s.player.y).toFixed(1) : 'none') + '）')
+})()
+
+
+console.log('--- 13) 镜头前探与飘字字号 ---')
+;(function () {
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 10, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  // 向右跑 1.5s：镜头前探为正（前方视野更多）；停步 1.5s 后前探收回、镜头回到角色
+  var s = Sim.create({ seed: 51, view: { w: 420, h: 820 }, job: 'ranger' })
+  s.waveActive = true; s.spawnQueue = []; s.weapons = {}; s.weaponOrder = []
+  s.paused = false; s.pending = 0
+  s.enemies.push(dummy(950001, 5000, 5000))
+  for (var i = 0; i < 90; i++) { s.paused = false; s.pending = 0; Sim.step(s, 1/60, { x: 1, y: 0 }) }
+  check(s.camera.lx > 18, '向右跑镜头前探（lx=' + s.camera.lx.toFixed(1) + '）')
+  for (var j = 0; j < 90; j++) { s.paused = false; s.pending = 0; Sim.step(s, 1/60, { x: 0, y: 0 }) }
+  check(Math.abs(s.camera.lx) < 1 && Math.abs(s.camera.x - s.player.x) < 2,
+    '停步后前探收回镜头归位（lx=' + s.camera.lx.toFixed(2) + '）')
+  // 近战命中飘字字号 15（大于普通 13，暴击 19）
+  var s2 = Sim.create({ seed: 52, view: { w: 420, h: 820 }, job: 'ranger' })
+  s2.waveActive = true; s2.spawnQueue = []
+  s2.enemies.push(dummy(950002, 60, 0))
+  for (var k = 0; k < 30 && !s2.texts.length; k++) Sim.step(s2, 1/60, { x: 0, y: 0 })
+  check(s2.texts.length > 0 && s2.texts[0].size === 15,
+    '近战飘字字号 15（size=' + (s2.texts[0] && s2.texts[0].size) + '）')
+})()
+
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)
