@@ -1666,17 +1666,45 @@
     ctx.restore()
   }
 
-  /* 职业选择卡片用的静态立绘预览 */
+  /* 职业选择卡片用的静态立绘预览：优先手绘立绘（与游戏内一致），未加载完用矢量版兜底并在加载后重绘 */
   Renderer.drawJobPreview = function (canvas, jobId) {
     if (!canvas || !canvas.getContext) return
     var ctx = canvas.getContext('2d')
     var w = canvas.width, h = canvas.height
     ctx.clearRect(0, 0, w, h)
+    var img = (typeof JOB_SPRITES !== 'undefined' && JOB_SPRITES[jobId]) || null
+    if (img && img.complete && img.naturalWidth) {
+      var JOB_COLOR2 = { ranger: '34,197,94', mage: '244,114,182', guardian: '96,165,250', assassin: '167,139,250', hunter: '245,197,66' }
+      var jc2 = JOB_COLOR2[jobId] || JOB_COLOR2.ranger
+      ctx.save()
+      // 职业色柔光底 + 地面光圈，衬托立绘
+      var grad = ctx.createRadialGradient(w / 2, h * 0.55, 4, w / 2, h * 0.55, Math.max(w, h) * 0.52)
+      grad.addColorStop(0, 'rgba(' + jc2 + ',0.30)')
+      grad.addColorStop(1, 'rgba(' + jc2 + ',0)')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, w, h)
+      ctx.strokeStyle = 'rgba(' + jc2 + ',0.65)'
+      ctx.lineWidth = Math.max(1.2, w * 0.012)
+      ctx.beginPath(); ctx.ellipse(w / 2, h * 0.93, w * 0.30, h * 0.045, 0, 0, Math.PI * 2); ctx.stroke()
+      ctx.fillStyle = 'rgba(20,10,40,0.30)'
+      ctx.beginPath(); ctx.ellipse(w / 2, h * 0.93, w * 0.26, h * 0.038, 0, 0, Math.PI * 2); ctx.fill()
+      var ph = h * 0.92
+      var pw = ph * img.naturalWidth / img.naturalHeight
+      if (pw > w * 0.96) { pw = w * 0.96; ph = pw * img.naturalHeight / img.naturalWidth }
+      ctx.shadowColor = 'rgba(255,250,235,0.85)'
+      ctx.shadowBlur = Math.max(3, w * 0.03)
+      ctx.drawImage(img, (w - pw) / 2, h * 0.95 - ph, pw, ph)
+      ctx.restore()
+      return
+    }
+    if (img && !img._previewHooked) {
+      img._previewHooked = true
+      img.addEventListener('load', function () { Renderer.drawJobPreview(canvas, jobId) })
+    }
     ctx.save()
     var scale = Math.min(w / 62, h / 88) // 法师帽尖最高（y≈-46），按全高留边
     ctx.translate(w / 2, h / 2 + 13 * scale)
     ctx.scale(scale, scale)
-    // 脚下光圈
     ctx.fillStyle = 'rgba(0,0,0,0.28)'
     ctx.beginPath(); ctx.ellipse(0, 19.5, 15, 4.2, 0, 0, Math.PI * 2); ctx.fill()
     drawAnimeGirl(ctx, jobId, { face: 1, aim: -0.35, time: 0.6 })
@@ -1708,11 +1736,14 @@
     // 走路：4 帧循环 + 弹跳；攻击：蓄力帧 -> 挥砍帧 + 向瞄准方向突进；待机：立绘呼吸
     var bob, tilt, squash, lungeX = 0, lungeY = 0
     if (attacking) {
-      var k = 1 - o.attackT / 0.34 // 0->1 攻击进度
-      var thrust = Math.sin(Math.min(1, k) * Math.PI)
+      var k = Math.min(1, Math.max(0, 1 - o.attackT / 0.34)) // 0->1 攻击进度
+      // 蓄力先微微后撤（k<0.45），挥砍再快速前冲回落，避免生硬平移
+      var thrust
+      if (k < 0.45) thrust = -0.28 * Math.sin(k / 0.45 * Math.PI * 0.5)
+      else thrust = Math.sin((k - 0.45) / 0.55 * Math.PI)
       lungeX = Math.cos(o.aim || 0) * thrust * 7
       lungeY = Math.sin(o.aim || 0) * thrust * 4
-      bob = -thrust * 1.5
+      bob = -Math.max(0, thrust) * 1.5 + Math.min(0, thrust) * 0.8
       tilt = thrust * 0.06
       squash = 1 + thrust * 0.03
     } else if (moving) {
@@ -1720,9 +1751,10 @@
       tilt = Math.sin(phase) * 0.03
       squash = 1 + Math.cos(phase * 2) * 0.014
     } else {
+      // 待机呼吸：轻微上下浮动 + 纵向呼吸缩放，与走路/攻击同高不跳变
       bob = Math.sin((o.time || 0) * 2.2) * 0.8
       tilt = Math.sin((o.time || 0) * 1.7) * 0.012
-      squash = 1
+      squash = 1 + Math.sin((o.time || 0) * 2.2) * 0.008
     }
     ctx.save()
     ctx.translate(lungeX, 20 + bob + lungeY)
@@ -1733,13 +1765,30 @@
     ctx.shadowColor = 'rgba(255,250,235,0.85)'
     ctx.shadowBlur = 5
     if (useSheet) {
-      var frame
-      if (attacking) frame = o.attackT > 0.34 * 0.55 ? 4 : 5 // 蓄力 -> 挥砍
-      else frame = Math.floor(phase / (Math.PI / 2)) % 4
       var H = 62, W = H * SHEET_CELL_W / SHEET_CELL_H
-      ctx.drawImage(sheet, frame * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W / 2, -H, W, H)
+      var drawFrame = function (fr, alpha) {
+        ctx.globalAlpha = alpha
+        ctx.drawImage(sheet, fr * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W / 2, -H, W, H)
+      }
+      if (attacking) {
+        // 蓄力帧(4) -> 挥砍帧(5) 在切换点附近交叉淡化，动作不跳帧
+        var ak2 = Math.min(1, Math.max(0, 1 - o.attackT / 0.34))
+        var blendA = Math.min(1, Math.max(0, (ak2 - 0.42) / 0.10))
+        if (blendA <= 0) drawFrame(4, 1)
+        else if (blendA >= 1) drawFrame(5, 1)
+        else { drawFrame(4, 1 - blendA); drawFrame(5, blendA) }
+      } else {
+        // 走路 4 帧循环：每帧尾段与下一帧交叉淡化，步态更顺滑
+        var fp = phase / (Math.PI / 2)
+        var frame = Math.floor(fp) % 4
+        var frac = fp - Math.floor(fp)
+        var blendW = Math.min(1, Math.max(0, (frac - 0.62) / 0.38))
+        if (blendW <= 0) drawFrame(frame, 1)
+        else { drawFrame(frame, 1 - blendW * 0.6); drawFrame((frame + 1) % 4, blendW * 0.6) }
+      }
+      ctx.globalAlpha = 1
     } else {
-      var H2 = 60, W2 = H2 * img.naturalWidth / img.naturalHeight
+      var H2 = 62, W2 = H2 * img.naturalWidth / img.naturalHeight
       ctx.drawImage(img, -W2 / 2, -H2, W2, H2)
     }
     ctx.restore()
@@ -1757,10 +1806,11 @@
     ctx.save()
     ctx.translate(p.x, p.y)
 
-    // 阴影（柔和，避免压暗新立绘）
-    ctx.fillStyle = 'rgba(20,10,40,0.32)'
+    // 阴影（柔和，避免压暗新立绘）：随走路弹跳/待机呼吸缩放，角色离地越高影子越小越淡
+    var lift = moving ? Math.abs(Math.sin(p.walkPhase || 0)) : 0.35 + 0.3 * Math.sin(time * 2.2)
+    ctx.fillStyle = 'rgba(20,10,40,' + (0.34 - lift * 0.10).toFixed(3) + ')'
     ctx.beginPath()
-    ctx.ellipse(0, R * 1.42, R * 0.92, R * 0.34, 0, 0, Math.PI * 2)
+    ctx.ellipse(0, R * 1.42, R * (0.95 - lift * 0.13), R * (0.35 - lift * 0.05), 0, 0, Math.PI * 2)
     ctx.fill()
 
     // 光环：按职业主色，让明亮新角色在暗色战场里醒目
@@ -1852,6 +1902,18 @@
           ctx.beginPath()
           ctx.arc(0, -R * 0.5, R * 1.9, aa - 0.28, aa + 0.28)
           ctx.stroke()
+        }
+        // 弧光末端星屑：沿挥砍轨迹洒落职业色小光点，增强打击感
+        for (var spi = 0; spi < 5; spi++) {
+          var spa = aimA + sweep - spi * 0.22
+          var spr = R * (1.75 + 0.18 * Math.sin(spi * 2.3 + ak * 6))
+          var spx = Math.cos(spa) * spr
+          var spy = -R * 0.5 + Math.sin(spa) * spr
+          var spt = (1 - spi / 5) * Math.sin(Math.min(1, ak) * Math.PI)
+          ctx.fillStyle = 'rgba(255,255,255,' + (spt * 0.85).toFixed(3) + ')'
+          ctx.beginPath(); ctx.arc(spx, spy, 1.6 * spt + 0.4, 0, Math.PI * 2); ctx.fill()
+          ctx.fillStyle = 'rgba(' + jc + ',' + (spt * 0.7).toFixed(3) + ')'
+          ctx.beginPath(); ctx.arc(spx, spy, 2.8 * spt + 0.5, 0, Math.PI * 2); ctx.fill()
         }
         ctx.restore()
       }
