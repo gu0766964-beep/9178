@@ -169,5 +169,44 @@ console.log('--- 5) 新武器「月轮」往返切割 ---')
   check(Sim.WEAPONS.moon.stat(8).count > Sim.WEAPONS.moon.stat(1).count, '月轮升级增加数量')
 })()
 
+console.log('--- 6) 新武器「花瓣刃」螺旋扩散 ---')
+;(function () {
+  var s = Sim.create({ seed: 777, view: { w: 420, h: 820 } })
+  s.weapons = { petal: { level: 1, timer: 0 } }
+  s.weaponOrder = ['petal']
+  s.waveActive = true
+  s.spawnQueue = []
+  var dummy = {
+    id: 999002, type: 'slime', x: 120, y: 0, hp: 100000, maxHp: 100000, r: 30,
+    speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+    kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+    kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+    dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0,
+  }
+  s.enemies.push(dummy)
+  var hpStart = dummy.hp
+  var maxPetals = 0
+  var curved = false
+  var firstVx = null
+  for (var i = 0; i < 60 * 3; i++) {
+    Sim.step(s, 1 / 60, { x: 0, y: 0 })
+    var n = 0
+    for (var j = 0; j < s.bullets.length; j++) {
+      var b = s.bullets[j]
+      if (b.kind !== 'petal') continue
+      n++
+      if (firstVx === null) firstVx = b.vx
+      else if (Math.abs(b.vx - firstVx) > 40) curved = true
+    }
+    if (n > maxPetals) maxPetals = n
+    if (s.pending > 0) { s.pending = 0; s.paused = false }
+  }
+  check(Sim.WEAPON_ORDER.indexOf('petal') >= 0, '花瓣刃已进入武器池')
+  check(maxPetals >= Sim.WEAPONS.petal.stat(1).count, '花瓣刃一轮旋出 ' + maxPetals + ' 片')
+  check(curved, '花瓣刃弹道螺旋偏转')
+  check(dummy.hp < hpStart, '花瓣刃命中造成伤害（' + Math.round(hpStart - dummy.hp) + '）')
+  check(Sim.WEAPONS.petal.stat(8).count > Sim.WEAPONS.petal.stat(1).count, '花瓣刃升级增加数量')
+})()
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

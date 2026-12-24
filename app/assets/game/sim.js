@@ -254,9 +254,30 @@
         return '伤害 ' + Math.round(d.dmg) + '（往返各一次）· 月轮 ' + d.count + ' · 冷却 ' + d.cd.toFixed(2) + 's'
       },
     },
+    petal: {
+      key: 'petal',
+      name: '花瓣刃',
+      tag: '螺旋',
+      desc: '向四周旋出樱粉花瓣刃，螺旋扩散切割包围的敌人',
+      max: 8,
+      stat: function (l) {
+        return {
+          dmg: 13 + 3.6 * (l - 1),
+          cd: Math.max(0.9, 1.7 - 0.08 * (l - 1)),
+          count: 4 + Math.floor(l / 2),
+          speed: 310,
+          pierce: 3,
+          spiral: 2.7,
+        }
+      },
+      line: function (l) {
+        var d = this.stat(l)
+        return '伤害 ' + Math.round(d.dmg) + ' · 花瓣 ' + d.count + ' · 冷却 ' + d.cd.toFixed(2) + 's'
+      },
+    },
   }
 
-  var WEAPON_ORDER = ['knife', 'orbit', 'bolt', 'aura', 'missile', 'nova', 'shard', 'chain', 'rain', 'laser', 'moon']
+  var WEAPON_ORDER = ['knife', 'orbit', 'bolt', 'aura', 'missile', 'nova', 'shard', 'chain', 'rain', 'laser', 'moon', 'petal']
 
   /* ------------------------------------------------------------------ *
    * 被动表
@@ -1205,6 +1226,26 @@
     }
   }
 
+
+  function firePetal(s) {
+    var w = s.weapons.petal
+    var st = WEAPONS.petal.stat(w.level)
+    var p = s.player
+    // 每轮螺旋方向交替，覆盖面更均匀；起始角随机避免固定空档
+    w.flip = !w.flip
+    var dir = w.flip ? 1 : -1
+    var baseA = s.rng() * TAU
+    for (var i = 0; i < st.count; i++) {
+      var a = baseA + (i * TAU) / st.count
+      s.bullets.push({
+        kind: 'petal', x: p.x, y: p.y,
+        vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed,
+        r: 9, dmg: st.dmg, pierce: st.pierce, life: 1.7, hits: [], angle: a,
+        spiral: st.spiral * dir, spin: dir,
+      })
+    }
+  }
+
   function canFire(s, manualW) {
     // 自动模式：所有武器自动开火。
     // 手动模式：只有飞刀（manual:true）需要按住攻击键，其余技能保留自动攻击。
@@ -1312,6 +1353,12 @@
       wmn.timer -= dt
       if (shootAuto && wmn.timer <= 0) { wmn.timer = stmn.cd * p.cdMul; fireMoon(s) }
     }
+    if (s.weapons.petal) {
+      var wpt = s.weapons.petal
+      var stpt = WEAPONS.petal.stat(wpt.level)
+      wpt.timer -= dt
+      if (shootAuto && wpt.timer <= 0) { wpt.timer = stpt.cd * p.cdMul; firePetal(s) }
+    }
   }
 
   /* ------------------------------------------------------------------ *
@@ -1349,6 +1396,16 @@
           if (curSp > 0.01) { b.vx *= wantSp / curSp; b.vy *= wantSp / curSp }
         }
       }
+      if (b.spiral) {
+        // 花瓣刃：速度方向持续偏转形成螺旋扩散，花瓣自身高速旋转
+        var ca = Math.cos(b.spiral * dt)
+        var sa = Math.sin(b.spiral * dt)
+        var nvx = b.vx * ca - b.vy * sa
+        var nvy = b.vx * sa + b.vy * ca
+        b.vx = nvx
+        b.vy = nvy
+        b.angle += dt * 14 * (b.spin || 1)
+      }
       if (b.homing) {
         var target = null
         var es = s.enemies
@@ -1379,7 +1436,7 @@
       }
       b.x += b.vx * dt
       b.y += b.vy * dt
-      if (b.kind !== 'missile' && !b.boomerang) b.angle = Math.atan2(b.vy, b.vx)
+      if (b.kind !== 'missile' && !b.boomerang && !b.spiral) b.angle = Math.atan2(b.vy, b.vx)
 
       // 命中检测
       var hit = false

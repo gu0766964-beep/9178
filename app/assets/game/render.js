@@ -27,6 +27,7 @@
       cyan: makeGlow('rgba(90,220,255,0.5)', 128),
       gold: makeGlow('rgba(255,210,90,0.5)', 128),
       purple: makeGlow('rgba(200,110,255,0.5)', 128),
+      pink: makeGlow('rgba(255,150,190,0.5)', 128),
     }
     this.resize()
   }
@@ -220,6 +221,30 @@
         ctx.fillStyle = 'rgba(255,255,255,0.9)'
         ctx.beginPath()
         ctx.arc(-9, -6, 2.2, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      } else if (bl.kind === 'petal') {
+        // 花瓣刃：樱粉花瓣形刃片 + 奶油白高光，螺旋飞行时自转
+        ctx.globalAlpha = 0.32
+        ctx.drawImage(this.glow.pink || this.glow.gold, bl.x - 20, bl.y - 20, 40, 40)
+        ctx.globalAlpha = 1
+        ctx.save()
+        ctx.translate(bl.x, bl.y)
+        ctx.rotate(bl.angle || 0)
+        ctx.shadowColor = 'rgba(255,150,190,0.9)'
+        ctx.shadowBlur = 8
+        ctx.fillStyle = '#ffb7d5'
+        ctx.beginPath()
+        ctx.moveTo(13, 0)
+        ctx.quadraticCurveTo(4, -8, -9, -3)
+        ctx.quadraticCurveTo(-13, 0, -9, 3)
+        ctx.quadraticCurveTo(4, 8, 13, 0)
+        ctx.closePath()
+        ctx.fill()
+        ctx.shadowBlur = 0
+        ctx.fillStyle = 'rgba(255,250,240,0.9)'
+        ctx.beginPath()
+        ctx.ellipse(2, -1.5, 6, 2.2, -0.25, 0, Math.PI * 2)
         ctx.fill()
         ctx.restore()
       } else if (bl.kind === 'shard') {
