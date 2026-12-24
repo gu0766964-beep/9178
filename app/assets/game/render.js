@@ -235,7 +235,7 @@
         ctx.closePath()
         ctx.fill()
         ctx.shadowBlur = 0
-        ctx.fillStyle = 'rgba(255,255,255,0.9)'
+        ctx.fillStyle = 'rgba(255,255,255,0.45)'
         ctx.beginPath()
         ctx.arc(-9, -6, 2.2, 0, Math.PI * 2)
         ctx.fill()
@@ -598,8 +598,8 @@
     else if (e.burnT > 0) { try { ctx.filter = 'brightness(1.15) saturate(1.35) hue-rotate(-10deg)' } catch (err) {} }
     else if (e.frostT > 0) { try { ctx.filter = 'brightness(1.12) saturate(0.7) hue-rotate(12deg)' } catch (err) {} }
     else if (e.type === 'bomber' && e.atkCd <= 0) { try { ctx.filter = 'brightness(1.25) saturate(1.5)' } catch (err) {} }
-    ctx.shadowColor = 'rgba(255,250,235,0.55)'
-    ctx.shadowBlur = boss ? 9 : 5
+    ctx.shadowColor = 'rgba(18,12,38,0.40)'
+    ctx.shadowBlur = boss ? 3.5 : 2
     ctx.drawImage(img, -W / 2, -H, W, H)
     ctx.restore()
     // Boss 名牌（与旧版一致的位置与配色）
@@ -1754,11 +1754,11 @@
       ctx.save()
       // 职业色柔光底 + 地面光圈，衬托立绘
       var grad = ctx.createRadialGradient(w / 2, h * 0.55, 4, w / 2, h * 0.55, Math.max(w, h) * 0.52)
-      grad.addColorStop(0, 'rgba(' + jc2 + ',0.30)')
+      grad.addColorStop(0, 'rgba(' + jc2 + ',0.14)')
       grad.addColorStop(1, 'rgba(' + jc2 + ',0)')
       ctx.fillStyle = grad
       ctx.fillRect(0, 0, w, h)
-      ctx.strokeStyle = 'rgba(' + jc2 + ',0.65)'
+      ctx.strokeStyle = 'rgba(' + jc2 + ',0.35)'
       ctx.lineWidth = Math.max(1.2, w * 0.012)
       ctx.beginPath(); ctx.ellipse(w / 2, h * 0.93, w * 0.30, h * 0.045, 0, 0, Math.PI * 2); ctx.stroke()
       ctx.fillStyle = 'rgba(20,10,40,0.30)'
@@ -1766,18 +1766,18 @@
       var ph = h * 0.92
       var pw = ph * img.naturalWidth / img.naturalHeight
       if (pw > w * 0.96) { pw = w * 0.96; ph = pw * img.naturalHeight / img.naturalWidth }
-      ctx.shadowColor = 'rgba(255,250,235,0.85)'
-      ctx.shadowBlur = Math.max(3, w * 0.03)
+      ctx.shadowColor = 'rgba(24,16,48,0.35)'
+      ctx.shadowBlur = Math.max(2, w * 0.015)
       ctx.drawImage(img, (w - pw) / 2, h * 0.95 - ph, pw, ph)
       // 职业色星屑衬托立绘（确定性位置，不遮挡面部与服装主体）
       ctx.shadowBlur = 0
-      for (var qi = 0; qi < 10; qi++) {
+      for (var qi = 0; qi < 5; qi++) {
         var qa = qi * 2.39996
         var qr = 0.34 + (qi % 3) * 0.09
         var qx = w / 2 + Math.cos(qa) * w * qr
         var qy = h * 0.48 + Math.sin(qa) * h * qr * 0.82
         var qs = Math.max(1.2, w * 0.011) * (1 + (qi % 2) * 0.7)
-        ctx.fillStyle = 'rgba(' + jc2 + ',0.75)'
+        ctx.fillStyle = 'rgba(' + jc2 + ',0.40)'
         ctx.beginPath()
         ctx.moveTo(qx, qy - qs * 2.2); ctx.lineTo(qx + qs * 0.7, qy - qs * 0.7)
         ctx.lineTo(qx + qs * 2.2, qy); ctx.lineTo(qx + qs * 0.7, qy + qs * 0.7)
@@ -1853,12 +1853,13 @@
     ctx.translate(lungeX, 20 + bob + lungeY)
     ctx.rotate(tilt * face)
     ctx.scale(face, squash)
-    if (o.hurt) { try { ctx.filter = 'brightness(1.55) saturate(0.55)' } catch (e) {} }
-    // 柔和白色描边光晕，衬托明亮配色、与背景拉开层次
-    ctx.shadowColor = 'rgba(255,250,235,0.85)'
-    ctx.shadowBlur = 5
+    if (o.hurt) { try { ctx.filter = 'brightness(1.22) saturate(0.8)' } catch (e) {} }
+    // 只留极淡深色投影与背景分离，绝不用白色光晕——那会把立绘细节冲成一团发白
+    ctx.shadowColor = 'rgba(18,12,38,0.45)'
+    ctx.shadowBlur = 2.5
+    ctx.shadowOffsetY = 1.5
     if (useSheet) {
-      var H = 62, W = H * SHEET_CELL_W / SHEET_CELL_H
+      var H = 74, W = H * SHEET_CELL_W / SHEET_CELL_H
       var drawFrame = function (fr, alpha) {
         ctx.globalAlpha = alpha
         ctx.drawImage(sheet, fr * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W / 2, -H, W, H)
@@ -1881,7 +1882,7 @@
       }
       ctx.globalAlpha = 1
     } else {
-      var H2 = 62, W2 = H2 * img.naturalWidth / img.naturalHeight
+      var H2 = 74, W2 = H2 * img.naturalWidth / img.naturalHeight
       ctx.drawImage(img, -W2 / 2, -H2, W2, H2)
     }
     ctx.restore()
@@ -1899,12 +1900,12 @@
     // 移动飘带拖尾轨迹：记录最近位置，绘制时按年龄淡出（纯渲染层，不影响模拟）
     if (!this._trail) this._trail = []
     var trail = this._trail
-    while (trail.length && time - trail[0].t > 0.55) trail.shift()
+    while (trail.length && time - trail[0].t > 0.26) trail.shift()
     if (moving) {
       var lastPt = trail[trail.length - 1]
-      if (!lastPt || Math.hypot(p.x - lastPt.x, p.y - lastPt.y) > 7) {
+      if (!lastPt || Math.hypot(p.x - lastPt.x, p.y - lastPt.y) > 9) {
         trail.push({ x: p.x, y: p.y, t: time })
-        if (trail.length > 24) trail.shift()
+        if (trail.length > 12) trail.shift()
       }
     }
 
@@ -1918,80 +1919,57 @@
     ctx.ellipse(0, R * 1.42, R * (0.95 - lift * 0.13), R * (0.35 - lift * 0.05), 0, 0, Math.PI * 2)
     ctx.fill()
 
-    // 光环：按职业主色，让明亮新角色在暗色战场里醒目
-    var JOB_GLOW = { ranger: 'blue', mage: 'purple', guardian: 'cyan', assassin: 'purple', hunter: 'gold' }
+    // 脚下只留柔和投影 + 一圈与服装同色的细环标示位置，不再叠大面积辉光/双光圈
     var JOB_COLOR = { ranger: '59,110,246', mage: '167,139,250', guardian: '96,165,250', assassin: '244,114,182', hunter: '245,197,66' }
     var jc = JOB_COLOR[s.job] || JOB_COLOR.ranger
-    ctx.globalAlpha = 0.55
-    ctx.drawImage(this.glow[JOB_GLOW[s.job] || 'green'], -40, -40, 80, 80)
-    ctx.globalAlpha = 1
-    // 职业色地面光圈：呼吸脉动，标示角色位置与朝向感
     var pulse = 0.5 + 0.5 * Math.sin(time * 3.2)
     ctx.save()
-    ctx.strokeStyle = 'rgba(' + jc + ',' + (0.45 + pulse * 0.3).toFixed(3) + ')'
-    ctx.lineWidth = 1.6
+    ctx.fillStyle = 'rgba(' + jc + ',0.07)'
     ctx.beginPath()
-    ctx.ellipse(0, R * 1.42, R * (1.05 + pulse * 0.08), R * 0.4, 0, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.strokeStyle = 'rgba(' + jc + ',0.18)'
-    ctx.lineWidth = 3.2
+    ctx.ellipse(0, R * 1.42, R * 1.12, R * 0.42, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(' + jc + ',' + (0.28 + pulse * 0.10).toFixed(3) + ')'
+    ctx.lineWidth = 1.1
     ctx.beginPath()
-    ctx.ellipse(0, R * 1.42, R * 1.18, R * 0.46, 0, 0, Math.PI * 2)
+    ctx.ellipse(0, R * 1.42, R * (1.02 + pulse * 0.03), R * 0.38, 0, 0, Math.PI * 2)
     ctx.stroke()
-    // 环绕闪光粒子：确定性轨道，衬托精致感（不遮挡角色）
-    for (var si = 0; si < 6; si++) {
-      var sa = time * 1.4 + si * (Math.PI * 2 / 6)
-      var sx = Math.cos(sa) * R * 1.25
-      var sy = -R * 0.4 + Math.sin(sa * 2 + si) * R * 0.85
-      var tw = 0.35 + 0.65 * Math.abs(Math.sin(time * 2.6 + si * 1.7))
-      ctx.fillStyle = 'rgba(' + jc + ',' + (tw * 0.8).toFixed(3) + ')'
-      ctx.beginPath(); ctx.arc(sx, sy, 1.3 + tw, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = 'rgba(255,255,255,' + (tw * 0.7).toFixed(3) + ')'
-      ctx.beginPath(); ctx.arc(sx, sy, 0.7, 0, Math.PI * 2); ctx.fill()
+    // 地面微光点：只在脚边低处缓慢绕行，绝不飘到脸和服装上
+    for (var si = 0; si < 3; si++) {
+      var sa = time * 0.9 + si * (Math.PI * 2 / 3)
+      var sx = Math.cos(sa) * R * 1.05
+      var sy = R * 1.42 + Math.sin(sa) * R * 0.36
+      var tw = 0.3 + 0.7 * Math.abs(Math.sin(time * 2.2 + si * 1.7))
+      ctx.fillStyle = 'rgba(' + jc + ',' + (tw * 0.35).toFixed(3) + ')'
+      ctx.beginPath(); ctx.arc(sx, sy, 1.1, 0, Math.PI * 2); ctx.fill()
     }
     ctx.restore()
 
     // 职业色飘带拖尾：沿移动轨迹的渐隐丝带 + 白色芯线 + 尾端星屑，衬托裙摆飘带感
     if (trail.length > 1) {
       ctx.save()
-      ctx.globalCompositeOperation = 'lighter'
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
       for (var ti = 1; ti < trail.length; ti++) {
         var t0 = trail[ti - 1], t1 = trail[ti]
-        var age = Math.max(0, 1 - (time - t1.t) / 0.55)
-        var sway = Math.sin(time * 9 - ti * 0.9) * 3.5 * age
-        ctx.strokeStyle = 'rgba(' + jc + ',' + (age * 0.42).toFixed(3) + ')'
-        ctx.lineWidth = 2 + age * 7
+        var age = Math.max(0, 1 - (time - t1.t) / 0.26)
+        ctx.strokeStyle = 'rgba(' + jc + ',' + (age * 0.16).toFixed(3) + ')'
+        ctx.lineWidth = 1 + age * 2.4
         ctx.beginPath()
-        ctx.moveTo(t0.x - p.x, t0.y - p.y + R * 0.55 + sway)
-        ctx.lineTo(t1.x - p.x, t1.y - p.y + R * 0.55 + sway)
+        ctx.moveTo(t0.x - p.x, t0.y - p.y + R * 1.15)
+        ctx.lineTo(t1.x - p.x, t1.y - p.y + R * 1.15)
         ctx.stroke()
-        ctx.strokeStyle = 'rgba(255,255,255,' + (age * 0.30).toFixed(3) + ')'
-        ctx.lineWidth = 1 + age * 2.2
-        ctx.beginPath()
-        ctx.moveTo(t0.x - p.x, t0.y - p.y + R * 0.55 + sway)
-        ctx.lineTo(t1.x - p.x, t1.y - p.y + R * 0.55 + sway)
-        ctx.stroke()
-        if (ti % 3 === 0) {
-          ctx.fillStyle = 'rgba(' + jc + ',' + (age * 0.75).toFixed(3) + ')'
-          ctx.beginPath()
-          ctx.arc(t1.x - p.x, t1.y - p.y + R * 0.55 + sway - 4, 1 + age * 1.8, 0, Math.PI * 2)
-          ctx.fill()
-        }
       }
       ctx.restore()
     }
     // 脚步星屑：走路时双脚交替在地面泛起职业色小光晕，与步态相位同步
     if (moving) {
       ctx.save()
-      ctx.globalCompositeOperation = 'lighter'
       for (var fi = 0; fi < 2; fi++) {
         var fph = ((p.walkPhase || 0) / Math.PI + fi * 0.5) % 1
-        var falpha = Math.sin(fph * Math.PI) * 0.4
+        var falpha = Math.sin(fph * Math.PI) * 0.16
         var fx = (fi === 0 ? -1 : 1) * R * 0.42 * face
         ctx.strokeStyle = 'rgba(' + jc + ',' + falpha.toFixed(3) + ')'
-        ctx.lineWidth = 1.4
+        ctx.lineWidth = 1
         ctx.beginPath()
         ctx.ellipse(fx, R * 1.42, R * (0.22 + fph * 0.5), R * (0.08 + fph * 0.18), 0, 0, Math.PI * 2)
         ctx.stroke()
@@ -2046,28 +2024,13 @@
         var aimA = p.aim || 0
         var sweep = -1.15 + ak * 2.3
         ctx.save()
-        ctx.globalCompositeOperation = 'lighter'
-        for (var ai = 0; ai < 3; ai++) {
-          var aa = aimA + sweep - ai * 0.16 * (face >= 0 ? 1 : 1)
-          ctx.strokeStyle = 'rgba(' + jc + ',' + (0.5 - ai * 0.15).toFixed(2) + ')'
-          ctx.lineWidth = 3.4 - ai
-          ctx.lineCap = 'round'
-          ctx.beginPath()
-          ctx.arc(0, -R * 0.5, R * 1.9, aa - 0.28, aa + 0.28)
-          ctx.stroke()
-        }
-        // 弧光末端星屑：沿挥砍轨迹洒落职业色小光点，增强打击感
-        for (var spi = 0; spi < 5; spi++) {
-          var spa = aimA + sweep - spi * 0.22
-          var spr = R * (1.75 + 0.18 * Math.sin(spi * 2.3 + ak * 6))
-          var spx = Math.cos(spa) * spr
-          var spy = -R * 0.5 + Math.sin(spa) * spr
-          var spt = (1 - spi / 5) * Math.sin(Math.min(1, ak) * Math.PI)
-          ctx.fillStyle = 'rgba(255,255,255,' + (spt * 0.85).toFixed(3) + ')'
-          ctx.beginPath(); ctx.arc(spx, spy, 1.6 * spt + 0.4, 0, Math.PI * 2); ctx.fill()
-          ctx.fillStyle = 'rgba(' + jc + ',' + (spt * 0.7).toFixed(3) + ')'
-          ctx.beginPath(); ctx.arc(spx, spy, 2.8 * spt + 0.5, 0, Math.PI * 2); ctx.fill()
-        }
+        var aa = aimA + sweep
+        ctx.strokeStyle = 'rgba(' + jc + ',0.30)'
+        ctx.lineWidth = 2
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.arc(0, -R * 0.5, R * 2.05, aa - 0.24, aa + 0.24)
+        ctx.stroke()
         ctx.restore()
       }
     }
@@ -2081,11 +2044,10 @@
       var luK = luAge / 1.1
       var luFade = Math.sin(Math.min(1, luK) * Math.PI)
       ctx.save()
-      ctx.globalCompositeOperation = 'lighter'
       var pillar = ctx.createLinearGradient(0, -R * 5.2, 0, R * 1.5)
       pillar.addColorStop(0, 'rgba(' + jc + ',0)')
-      pillar.addColorStop(0.55, 'rgba(' + jc + ',' + (0.20 * luFade).toFixed(3) + ')')
-      pillar.addColorStop(1, 'rgba(255,255,255,' + (0.28 * luFade).toFixed(3) + ')')
+      pillar.addColorStop(0.55, 'rgba(' + jc + ',' + (0.09 * luFade).toFixed(3) + ')')
+      pillar.addColorStop(1, 'rgba(' + jc + ',' + (0.12 * luFade).toFixed(3) + ')')
       ctx.fillStyle = pillar
       ctx.beginPath()
       ctx.ellipse(0, -R * 1.8, R * (0.95 - luK * 0.25), R * 3.4, 0, 0, Math.PI * 2)
@@ -2093,21 +2055,21 @@
       for (var ri = 0; ri < 2; ri++) {
         var rk = Math.max(0, Math.min(1, luK * 1.25 - ri * 0.22))
         if (rk <= 0) continue
-        ctx.strokeStyle = 'rgba(' + jc + ',' + ((1 - rk) * 0.75).toFixed(3) + ')'
-        ctx.lineWidth = 2.4 - ri * 0.8
+        ctx.strokeStyle = 'rgba(' + jc + ',' + ((1 - rk) * 0.35).toFixed(3) + ')'
+        ctx.lineWidth = 1.4 - ri * 0.4
         ctx.beginPath()
         ctx.ellipse(0, R * 1.42, R * (0.7 + rk * 2.6), R * (0.28 + rk * 1.0), 0, 0, Math.PI * 2)
         ctx.stroke()
       }
-      for (var li = 0; li < 14; li++) {
-        var la = li * (Math.PI * 2 / 14) + luAge * 2.2
+      for (var li = 0; li < 8; li++) {
+        var la = li * (Math.PI * 2 / 8) + luAge * 2.2
         var lr = R * (0.8 + luK * 1.5)
         var lx = Math.cos(la) * lr
         var ly = R * 1.2 - luK * R * 3.6 + Math.sin(la * 2) * 4
         var lt = (1 - luK) * (0.5 + 0.5 * Math.sin(li * 2.7 + time * 9))
-        ctx.fillStyle = 'rgba(255,255,255,' + (lt * 0.9).toFixed(3) + ')'
+        ctx.fillStyle = 'rgba(255,255,255,' + (lt * 0.4).toFixed(3) + ')'
         ctx.beginPath(); ctx.arc(lx, ly, 1 + lt * 1.8, 0, Math.PI * 2); ctx.fill()
-        ctx.fillStyle = 'rgba(' + jc + ',' + (lt * 0.65).toFixed(3) + ')'
+        ctx.fillStyle = 'rgba(' + jc + ',' + (lt * 0.3).toFixed(3) + ')'
         ctx.beginPath(); ctx.arc(lx, ly, 2 + lt * 2.6, 0, Math.PI * 2); ctx.fill()
       }
       ctx.restore()
@@ -2117,9 +2079,8 @@
     if (p.maxHp > 0 && p.hp / p.maxHp < 0.3 && p.hp > 0) {
       var beat = Math.pow(0.5 + 0.5 * Math.sin(time * 7), 2)
       ctx.save()
-      ctx.globalCompositeOperation = 'lighter'
-      ctx.strokeStyle = 'rgba(255,90,130,' + (0.25 + beat * 0.5).toFixed(3) + ')'
-      ctx.lineWidth = 1.8 + beat * 1.4
+      ctx.strokeStyle = 'rgba(255,90,130,' + (0.18 + beat * 0.28).toFixed(3) + ')'
+      ctx.lineWidth = 1.1 + beat * 0.7
       ctx.beginPath()
       ctx.ellipse(0, R * 1.42, R * (1.3 + beat * 0.22), R * (0.5 + beat * 0.08), 0, 0, Math.PI * 2)
       ctx.stroke()
