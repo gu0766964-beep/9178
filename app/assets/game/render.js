@@ -1719,6 +1719,24 @@
       ctx.shadowColor = 'rgba(255,250,235,0.85)'
       ctx.shadowBlur = Math.max(3, w * 0.03)
       ctx.drawImage(img, (w - pw) / 2, h * 0.95 - ph, pw, ph)
+      // 职业色星屑衬托立绘（确定性位置，不遮挡面部与服装主体）
+      ctx.shadowBlur = 0
+      for (var qi = 0; qi < 10; qi++) {
+        var qa = qi * 2.39996
+        var qr = 0.34 + (qi % 3) * 0.09
+        var qx = w / 2 + Math.cos(qa) * w * qr
+        var qy = h * 0.48 + Math.sin(qa) * h * qr * 0.82
+        var qs = Math.max(1.2, w * 0.011) * (1 + (qi % 2) * 0.7)
+        ctx.fillStyle = 'rgba(' + jc2 + ',0.75)'
+        ctx.beginPath()
+        ctx.moveTo(qx, qy - qs * 2.2); ctx.lineTo(qx + qs * 0.7, qy - qs * 0.7)
+        ctx.lineTo(qx + qs * 2.2, qy); ctx.lineTo(qx + qs * 0.7, qy + qs * 0.7)
+        ctx.lineTo(qx, qy + qs * 2.2); ctx.lineTo(qx - qs * 0.7, qy + qs * 0.7)
+        ctx.lineTo(qx - qs * 2.2, qy); ctx.lineTo(qx - qs * 0.7, qy - qs * 0.7)
+        ctx.closePath(); ctx.fill()
+        ctx.fillStyle = 'rgba(255,255,255,0.9)'
+        ctx.beginPath(); ctx.arc(qx, qy, qs * 0.55, 0, Math.PI * 2); ctx.fill()
+      }
       ctx.restore()
       return
     }
@@ -1828,6 +1846,18 @@
     var moving = Math.hypot(p.vx, p.vy) > 8
     var R = p.r
 
+    // 移动飘带拖尾轨迹：记录最近位置，绘制时按年龄淡出（纯渲染层，不影响模拟）
+    if (!this._trail) this._trail = []
+    var trail = this._trail
+    while (trail.length && time - trail[0].t > 0.55) trail.shift()
+    if (moving) {
+      var lastPt = trail[trail.length - 1]
+      if (!lastPt || Math.hypot(p.x - lastPt.x, p.y - lastPt.y) > 7) {
+        trail.push({ x: p.x, y: p.y, t: time })
+        if (trail.length > 24) trail.shift()
+      }
+    }
+
     ctx.save()
     ctx.translate(p.x, p.y)
 
@@ -1870,6 +1900,54 @@
       ctx.beginPath(); ctx.arc(sx, sy, 0.7, 0, Math.PI * 2); ctx.fill()
     }
     ctx.restore()
+
+    // 职业色飘带拖尾：沿移动轨迹的渐隐丝带 + 白色芯线 + 尾端星屑，衬托裙摆飘带感
+    if (trail.length > 1) {
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      for (var ti = 1; ti < trail.length; ti++) {
+        var t0 = trail[ti - 1], t1 = trail[ti]
+        var age = Math.max(0, 1 - (time - t1.t) / 0.55)
+        var sway = Math.sin(time * 9 - ti * 0.9) * 3.5 * age
+        ctx.strokeStyle = 'rgba(' + jc + ',' + (age * 0.42).toFixed(3) + ')'
+        ctx.lineWidth = 2 + age * 7
+        ctx.beginPath()
+        ctx.moveTo(t0.x - p.x, t0.y - p.y + R * 0.55 + sway)
+        ctx.lineTo(t1.x - p.x, t1.y - p.y + R * 0.55 + sway)
+        ctx.stroke()
+        ctx.strokeStyle = 'rgba(255,255,255,' + (age * 0.30).toFixed(3) + ')'
+        ctx.lineWidth = 1 + age * 2.2
+        ctx.beginPath()
+        ctx.moveTo(t0.x - p.x, t0.y - p.y + R * 0.55 + sway)
+        ctx.lineTo(t1.x - p.x, t1.y - p.y + R * 0.55 + sway)
+        ctx.stroke()
+        if (ti % 3 === 0) {
+          ctx.fillStyle = 'rgba(' + jc + ',' + (age * 0.75).toFixed(3) + ')'
+          ctx.beginPath()
+          ctx.arc(t1.x - p.x, t1.y - p.y + R * 0.55 + sway - 4, 1 + age * 1.8, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+      ctx.restore()
+    }
+    // 脚步星屑：走路时双脚交替在地面泛起职业色小光晕，与步态相位同步
+    if (moving) {
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      for (var fi = 0; fi < 2; fi++) {
+        var fph = ((p.walkPhase || 0) / Math.PI + fi * 0.5) % 1
+        var falpha = Math.sin(fph * Math.PI) * 0.4
+        var fx = (fi === 0 ? -1 : 1) * R * 0.42 * face
+        ctx.strokeStyle = 'rgba(' + jc + ',' + falpha.toFixed(3) + ')'
+        ctx.lineWidth = 1.4
+        ctx.beginPath()
+        ctx.ellipse(fx, R * 1.42, R * (0.22 + fph * 0.5), R * (0.08 + fph * 0.18), 0, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
 
     // 手动模式的瞄准指示（地面箭头，指向锁定的敌人）
     if (!s.autoFire) {
