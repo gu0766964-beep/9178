@@ -330,8 +330,10 @@
     if (isMeleeJob(s)) return !PROJECTILE[k]
     return k !== 'sword' && k !== 'smite'
   }
-  // 每职业步幅（px/完整步态周期）：走路帧相位按实际移动距离推进，防滑步；五人步频各异
-  var STRIDE = { ranger: 60, mage: 70, guardian: 68, assassin: 54, hunter: 64 }
+  // 每职业步幅（px/完整步态周期）：走路帧相位按实际移动距离推进，防滑步；五人步频各异。
+  // v23 步幅整体放大 1.4 倍：旧值全速约 6.4 步/秒，步子碎得像小跑抖动；
+  // 新值约 4.6 步/秒，与 Chibi 腿长和帧内腿部摆幅匹配，步伐沉稳不滑步
+  var STRIDE = { ranger: 84, mage: 98, guardian: 95, assassin: 76, hunter: 90 }
 
   var WEAPON_ORDER = ['knife', 'orbit', 'bolt', 'aura', 'missile', 'nova', 'shard', 'chain', 'rain', 'laser', 'moon', 'petal', 'sword', 'smite']
 
@@ -700,6 +702,8 @@
         iframe: 0,
         face: 1,
         hurtFlash: 0,
+        hurtDX: 0, // 受击后仰方向（远离伤害源，渲染层用）
+        hurtDY: 0,
         // 朝向（弧度），手动攻击时按这个方向打
         aim: 0,
         walkPhase: 0,
@@ -944,7 +948,7 @@
     if (s.texts.length > 56) s.texts.shift()
   }
 
-  function hurtPlayer(s, dmg, extra) {
+  function hurtPlayer(s, dmg, extra, srcX, srcY) {
     var p = s.player
     if (p.iframe > 0 || s.over) return
     // 庇护被动：受伤 -6%/级
@@ -959,6 +963,14 @@
     if (pt > 0) damageInRadius(s, p.x, p.y, 140 + 26 * pt, 26 + 22 * pt, 'thorn')
     p.iframe = 0.72
     p.hurtFlash = 0.35
+    // 记录受击方向：角色朝远离伤害源的方向后仰，不再只是闪白+震屏；
+    // 无来源（中毒等）不后仰，避免无方向乱晃
+    if (srcX !== undefined && srcY !== undefined) {
+      var hdx = p.x - srcX, hdy = p.y - srcY
+      var hd = Math.hypot(hdx, hdy)
+      if (hd > 0.01) { p.hurtDX = hdx / hd; p.hurtDY = hdy / hd }
+      else { p.hurtDX = 0; p.hurtDY = 0 }
+    } else { p.hurtDX = 0; p.hurtDY = 0 }
     // 毒尾蝎：命中附带持续毒伤（3 秒，每 0.5s 掉 1 点）
     if (extra && extra.poison) p.poison = Math.max(p.poison || 0, extra.poison)
     s.camera.shake = Math.min(12, s.camera.shake + 5)
@@ -1118,15 +1130,32 @@
     return d
   }
 
+  // 攻击姿势优先级：只有主武器与手动武器能驱动人物姿势/朝向。
+  // 副武器（灵光碎片/连锁/箭雨/月轮等自动技能）此前也会抢姿势：武器一多，
+  // 攻击帧被轮流重启、朝向被不同目标来回翻，走路帧几乎露不出来，
+  // 看起来像一直僵在攻击姿势滑行。副武器只负责打，不抢脸。
+  // 2=手动/近战（飞刀/连斩/盾击），1=职业主武器（法师雷击/弓箭手追踪弹），0=副武器不驱动
+  function attackPosePrio(s, kind) {
+    if (kind === 'sword' || kind === 'smite' || kind === 'knife') return 2
+    if (s.job === 'mage' && kind === 'bolt') return 1
+    if (s.job === 'hunter' && kind === 'missile') return 1
+    return 0
+  }
+
   // 攻击触发统一入口：朝向锁定被攻击目标（左右翻转+弧光方向都以此为准），
-  // 渲染层靠 attackSeq 播攻击动作，不再靠武器计时器猜测
+  // 渲染层靠 attackSeq 播攻击动作，不再靠武器计时器猜测。
+  // 低优先级武器在高优先级姿势锁定期间不得覆盖（法师飞刀出手时雷击不抢脸）。
   function noteAttack(s, angle, kind) {
+    var prio = attackPosePrio(s, kind)
+    if (!prio) return
     var p = s.player
+    if (p.atkFaceT > 0 && (p.atkPrio || 0) > prio) return
     p.aim = angle
     p.attackAim = angle
-    if (Math.cos(angle) > 0.08) p.face = 1
-    else if (Math.cos(angle) < -0.08) p.face = -1
+    if (Math.cos(angle) > 0.22) p.face = 1
+    else if (Math.cos(angle) < -0.22) p.face = -1
     p.atkFaceT = 0.32
+    p.atkPrio = prio
     p.attackSeq++
     p.attackKind = kind
   }
@@ -1237,7 +1266,15 @@
       }
       if (!candidates.length) return
       var target = candidates[Math.floor(s.rng() * candidates.length)]
-      if (i === 0) noteAttack(s, Math.atan2(target.y - s.player.y, target.x - s.player.x), 'bolt')
+      if (i === 0) {
+        // 姿势朝向最近的敌人（落雷目标仍随机）：法师不再被随机落点带着左右翻脸
+        var near = candidates[0], nd = Infinity
+        for (var q = 0; q < candidates.length; q++) {
+          var qd = Math.hypot(candidates[q].x - s.player.x, candidates[q].y - s.player.y)
+          if (qd < nd) { nd = qd; near = candidates[q] }
+        }
+        noteAttack(s, Math.atan2(near.y - s.player.y, near.x - s.player.x), 'bolt')
+      }
       var tx = target.x
       var ty = target.y
       s.effects.push({ kind: 'bolt', x: tx, y: ty, r: st.radius, life: 0.28, max: 0.28 })
@@ -1707,6 +1744,7 @@
     // 向左/后退明确翻转为朝左，静止保持最后朝向）
     if (p.atkFaceT > 0) {
       p.atkFaceT -= dt
+      if (p.atkFaceT <= 0) p.atkPrio = 0
     } else if (ix > 0.18) {
       p.face = 1
     } else if (ix < -0.18) {
@@ -1886,7 +1924,7 @@
             spawnParticles(s, e.x, e.y, e.color, 16)
             s.effects.push({ kind: 'nova', x: e.x, y: e.y, r: 8, maxR: 105, life: 0.4, max: 0.4, hit: [] })
             var bdx = p.x - e.x, bdy = p.y - e.y
-            if (bdx * bdx + bdy * bdy < (105 + p.r) * (105 + p.r)) hurtPlayer(s, e.dmg)
+            if (bdx * bdx + bdy * bdy < (105 + p.r) * (105 + p.r)) hurtPlayer(s, e.dmg, null, e.x, e.y)
             e.hp = 0
             killEnemy(s, e)
           }
@@ -2150,7 +2188,7 @@
       if (e.auraCd > 0) e.auraCd -= dt
 
       var rr = e.r + p.r
-      if (d < rr) hurtPlayer(s, e.dmg, e.poison ? { poison: 3 } : null)
+      if (d < rr) hurtPlayer(s, e.dmg, e.poison ? { poison: 3 } : null, e.x, e.y)
     }
 
     // ---- 武器 ----
@@ -2185,7 +2223,7 @@
       // 玩家子弹无法命中 / 击落怪物的子弹
       var bd = Math.hypot(p.x - b2.x, p.y - b2.y)
       if (bd < b2.r + p.r) {
-        hurtPlayer(s, b2.dmg)
+        hurtPlayer(s, b2.dmg, null, p.x - b2.vx, p.y - b2.vy) // 按弹道方向后仰
         b2.dead = true
       }
     }

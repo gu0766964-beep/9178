@@ -356,5 +356,73 @@ console.log('--- 9) 近战重做：剑士连斩 / 圣骑士盾击 / 朝向与步
 })()
 
 
+
+console.log('--- 10) 攻击姿势优先级：副武器不抢脸 ---')
+;(function () {
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  function mk(job) {
+    var s = Sim.create({ seed: 777, view: { w: 420, h: 820 }, job: job })
+    s.waveActive = true; s.spawnQueue = []
+    s.enemies.push(dummy(929999, 1500, 0))
+    return s
+  }
+  // 剑士带副武器连锁/箭雨/月轮：副武器照常打，但不重启攻击姿势、不翻朝向
+  var s = mk('ranger')
+  s.enemies.push(dummy(920001, -200, 0)) // 副武器目标在左侧
+  s.weapons = { chain: { level: 1, timer: 0 }, rain: { level: 1, timer: 0 }, moon: { level: 1, timer: 0 } }
+  s.weaponOrder = ['chain', 'rain', 'moon']
+  s.player.face = 1
+  for (var i = 0; i < 5; i++) Sim.step(s, 1/60, { x: 0, y: 0 })
+  check(s.player.attackSeq === 0, '副武器不驱动攻击姿势（attackSeq 不变）')
+  check(s.player.face === 1, '副武器不翻转朝向')
+  check(s.bullets.length > 0 || s.effects.length > 0, '副武器本身照常开火')
+  // 弓箭手主武器追踪弹仍驱动姿势朝向最近敌人
+  var h = mk('hunter')
+  h.enemies.push(dummy(920002, -200, 0))
+  h.weapons.missile.timer = 0
+  Sim.step(h, 1/60, { x: 0, y: 0 })
+  check(h.player.attackSeq > 0 && h.player.face === -1, '主武器仍驱动姿势并朝向目标')
+  // 法师飞刀（手动）出手锁定期内，雷击（主武器）不抢脸
+  var m = mk('mage')
+  m.enemies.push(dummy(920003, -160, 0), dummy(920004, 160, 0))
+  m.weapons = { knife: { level: 1, timer: 0 }, bolt: { level: 1, timer: 0 } }
+  m.weaponOrder = ['knife', 'bolt']
+  Sim.step(m, 1/60, { x: 0, y: 0 })
+  check(m.player.attackKind === 'knife' && m.player.attackSeq === 1,
+    '手动武器优先，雷击不覆盖姿势（kind=' + m.player.attackKind + '）')
+})()
+
+
+console.log('--- 11) 受击后仰方向 ---')
+;(function () {
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 10, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  // 敌人从右侧贴身命中：后仰方向朝左
+  var s = Sim.create({ seed: 31, view: { w: 420, h: 820 }, job: 'ranger' })
+  s.waveActive = true; s.spawnQueue = []; s.weapons = {}; s.weaponOrder = []
+  s.enemies.push(dummy(930001, 20, 0))
+  Sim.step(s, 1/60, { x: 0, y: 0 })
+  check(s.player.hurtFlash > 0 && s.player.hurtDX < -0.9 && Math.abs(s.player.hurtDY) < 0.1,
+    '右侧受击后仰朝左（hurtDX=' + s.player.hurtDX.toFixed(2) + '）')
+  // 敌人从下方命中：后仰朝上
+  var s2 = Sim.create({ seed: 32, view: { w: 420, h: 820 }, job: 'mage' })
+  s2.waveActive = true; s2.spawnQueue = []; s2.weapons = {}; s2.weaponOrder = []
+  s2.enemies.push(dummy(930002, 0, 20))
+  Sim.step(s2, 1/60, { x: 0, y: 0 })
+  check(s2.player.hurtDY < -0.9, '下方受击后仰朝上（hurtDY=' + s2.player.hurtDY.toFixed(2) + '）')
+})()
+
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

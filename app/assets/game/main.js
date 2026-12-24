@@ -1762,7 +1762,13 @@ if (el.aboutScreen.classList.contains('on')) { closeAbout(); return true }
   function submitCheat() {
     var code = (el.cheatInput.value || '').trim()
     var msg = ''
-    if (code === '114514') {
+    if (code === '5201314') {
+      Object.keys(Sim.CLASSES).forEach(function (id) { if (unlocked.indexOf(id) < 0) unlocked.push(id) })
+      saveAll()
+      renderJobs()
+      sfx.level()
+      msg = '全部角色已解锁'
+    } else if (code === '114514') {
       wallet += 666666
       saveAll()
       sfx.coin()
