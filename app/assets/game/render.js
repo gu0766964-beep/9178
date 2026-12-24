@@ -578,6 +578,7 @@
     ctx.translate(0, r * 0.92 + bob)
     ctx.scale(face / squash, squash)
     if (e.flash > 0) { try { ctx.filter = 'brightness(2.1) saturate(0.35)' } catch (err) {} }
+    else if (e.frostT > 0) { try { ctx.filter = 'brightness(1.12) saturate(0.7) hue-rotate(12deg)' } catch (err) {} }
     else if (e.type === 'bomber' && e.atkCd <= 0) { try { ctx.filter = 'brightness(1.25) saturate(1.5)' } catch (err) {} }
     ctx.shadowColor = 'rgba(255,250,235,0.55)'
     ctx.shadowBlur = boss ? 9 : 5
@@ -633,6 +634,21 @@
       }
     }
 
+    // 霜缚：脚下冰蓝光圈 + 环绕雪屑（与圣骑士天蓝/剑士宝蓝呼应，不遮挡本体）
+    if (e.frostT > 0) {
+      var fa = Math.min(1, e.frostT / 0.6)
+      ctx.strokeStyle = 'rgba(150,220,255,' + (0.75 * fa) + ')'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.ellipse(0, r * 0.78, r * 1.05, r * 0.42, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.fillStyle = 'rgba(220,245,255,' + (0.9 * fa) + ')'
+      for (var fi = 0; fi < 3; fi++) {
+        var fang = time * 2.4 + e.wob + fi * (Math.PI * 2 / 3)
+        var fx = Math.cos(fang) * r * 1.05, fy = Math.sin(fang) * r * 0.42 + r * 0.78
+        ctx.beginPath(); ctx.arc(fx, fy, 1.8, 0, Math.PI * 2); ctx.fill()
+      }
+    }
     var painted = drawPaintedEnemy(ctx, s, e, time)
     if (!painted) {
     if (e.type === 'runner') {

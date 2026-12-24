@@ -298,6 +298,7 @@
     ward: { key: 'ward', name: '庇护', icon: '🛡', max: 6, desc: '受到的伤害 -6%', unit: '减伤' },
     fortune: { key: 'fortune', name: '财运', icon: '💰', max: 6, desc: '金币掉落 +15%', unit: '金币' },
     blast: { key: 'blast', name: '爆裂', icon: '💥', max: 6, desc: '击杀敌人时引发小爆炸', unit: '爆炸' },
+    frost: { key: 'frost', name: '霜缚', icon: '❄', max: 6, desc: '命中使敌人减速 6%（持续约1秒，Boss减半）', unit: '减速' },
   }
 
   /* ------------------------------------------------------------------ *
@@ -661,7 +662,7 @@
       effects: [],
       weapons: {},
       weaponOrder: [],
-      passives: { atk: 0, move: 0, hp: 0, cd: 0, pickup: 0, regen: 0, insight: 0, swift: 0, life: 0, crit: 0, grow: 0, thorn: 0, ward: 0, fortune: 0, blast: 0 },
+      passives: { atk: 0, move: 0, hp: 0, cd: 0, pickup: 0, regen: 0, insight: 0, swift: 0, life: 0, crit: 0, grow: 0, thorn: 0, ward: 0, fortune: 0, blast: 0, frost: 0 },
       stats: { kills: 0, damage: 0, levels: 0, bosses: 0, maxCombo: 0 },
       camera: { x: 0, y: 0, shake: 0 },
       // 波次系统：wave 当前波（0 = 还没开始）；waveActive 是否在刷怪；
@@ -771,6 +772,12 @@
     if (isCrit) dmg *= 1.6
     e.hp -= dmg
     e.flash = 0.12
+    // 霜缚被动：命中附带减速（每级 -6% 移速、持续 1+0.25*级 秒；Boss 减速效果减半，见移动处）
+    var pf = s.passives.frost || 0
+    if (pf > 0 && kind !== 'blast' && kind !== 'thorn') {
+      e.frostLvl = pf
+      e.frostT = Math.max(e.frostT || 0, 1 + 0.25 * pf)
+    }
     s.stats.damage += dmg
     if (kind !== 'aura' && s.rng() < 0.5) {
       pushText(s, e.x + (s.rng() - 0.5) * 10, e.y - e.r - 4, Math.round(dmg), isCrit || kind === 'crit' ? '#ffd166' : '#ffffff', 0.55)
@@ -1928,8 +1935,14 @@
       e.kx *= 1 - Math.min(1, dt * 8)
       e.ky *= 1 - Math.min(1, dt * 8)
       var slowF = s.slowT > 0 ? 0.4 : 1
-      e.x += (chaseX + sepX + e.kx) * slowF * dt
-      e.y += (chaseY + sepY + e.ky) * slowF * dt
+      // 霜缚减速：与时停叠乘；Boss 只吃一半减速幅度
+      var frostF = 1
+      if (e.frostT > 0) {
+        frostF = 1 - Math.min(0.36, 0.06 * (e.frostLvl || 1)) * (e.type === 'boss' ? 0.5 : 1)
+        e.frostT -= dt
+      }
+      e.x += (chaseX + sepX + e.kx) * slowF * frostF * dt
+      e.y += (chaseY + sepY + e.ky) * slowF * frostF * dt
       if (e.flash > 0) e.flash -= dt
       if (e.auraCd > 0) e.auraCd -= dt
 

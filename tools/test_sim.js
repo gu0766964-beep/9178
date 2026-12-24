@@ -208,5 +208,29 @@ console.log('--- 6) 新武器「花瓣刃」螺旋扩散 ---')
   check(Sim.WEAPONS.petal.stat(8).count > Sim.WEAPONS.petal.stat(1).count, '花瓣刃升级增加数量')
 })()
 
+console.log('--- 7) 新被动「霜缚」命中减速 ---')
+;(function () {
+  function mk(frost) {
+    var s = Sim.create({ seed: 42, view: { w: 420, h: 820 } })
+    s.passives.frost = frost
+    s.waveActive = true; s.spawnQueue = []
+    s.player.x = 0; s.player.y = 0
+    var e = { id: 999003, type: 'slime', x: 300, y: 0, hp: 100000, maxHp: 100000, r: 12,
+      speed: 100, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+    s.enemies.push(e)
+    return { s: s, e: e }
+  }
+  var a = mk(0), b = mk(6)
+  Sim.damageEnemy(b.s, b.e, 10, 0, 0, 'knife')
+  check(b.e.frostT > 0 && b.e.frostLvl === 6, '霜缚命中附带减速状态')
+  check(!a.e.frostT, '无霜缚不附带减速')
+  for (var i = 0; i < 30; i++) { Sim.step(a.s, 1/60, {x:0,y:0}); Sim.step(b.s, 1/60, {x:0,y:0}) }
+  check(b.e.x > a.e.x + 3, '霜缚敌人移动更慢（' + Math.round(a.e.x) + ' vs ' + Math.round(b.e.x) + '）')
+  check(Sim.PASSIVES.frost && Sim.PASSIVES.frost.max === 6, '霜缚已进入被动池')
+})()
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)
