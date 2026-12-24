@@ -1238,19 +1238,19 @@
      ============================================================ */
   var ANIME_STYLES = {
     ranger: {
-      hair: '#5fd6a4', hairDark: '#2f9e73', hairLight: '#b8f4d8', eye: '#0f9d6c',
-      outfit: '#2fae72', outfitDark: '#177a4c', trim: '#fff6df', accent: '#ffd166',
-      stocking: '#ffffff', shoe: '#5b3a24', hairStyle: 'long', weapon: 'knife'
+      hair: '#e83a2e', hairDark: '#b01e14', hairLight: '#ffb3a3', eye: '#d97706',
+      outfit: '#ffffff', outfitDark: '#1e2a5a', trim: '#fff6df', accent: '#e83a2e',
+      stocking: '#ffffff', shoe: '#ffffff', hairStyle: 'ponytail', weapon: 'knife'
     },
     mage: {
-      hair: '#7fe3c8', hairDark: '#2fae8f', hairLight: '#e6fff6', eye: '#0f9d7c',
-      outfit: '#fff6e8', outfitDark: '#57c9a8', trim: '#eafff6', accent: '#ffd166',
-      stocking: '#ffffff', shoe: '#57c9a8', hairStyle: 'long', weapon: 'wand'
+      hair: '#6d4bb8', hairDark: '#452a7d', hairLight: '#c4aef0', eye: '#7c3aed',
+      outfit: '#5b3a9e', outfitDark: '#3d2570', trim: '#fff6e8', accent: '#ffd166',
+      stocking: '#ffffff', shoe: '#fff6e8', hairStyle: 'long', weapon: 'wand'
     },
     guardian: {
-      hair: '#6fc3ff', hairDark: '#2f7fc9', hairLight: '#c9ecff', eye: '#1677c9',
-      outfit: '#3d8fd1', outfitDark: '#1f5c8f', trim: '#eef7ff', accent: '#ffd166',
-      stocking: '#ffffff', shoe: '#274b6b', hairStyle: 'ponytail', weapon: 'shield'
+      hair: '#f2ead8', hairDark: '#cbbd9d', hairLight: '#fffdf4', eye: '#2563eb',
+      outfit: '#ffffff', outfitDark: '#1d4ed8', trim: '#eef7ff', accent: '#ffd166',
+      stocking: '#ffffff', shoe: '#ffffff', hairStyle: 'long', weapon: 'shield'
     },
     assassin: {
       hair: '#ff8fab', hairDark: '#d64f74', hairLight: '#ffd0dc', eye: '#d63a5f',
@@ -1764,8 +1764,8 @@
     ctx.fill()
 
     // 光环：按职业主色，让明亮新角色在暗色战场里醒目
-    var JOB_GLOW = { ranger: 'green', mage: 'cyan', guardian: 'cyan', assassin: 'red', hunter: 'gold' }
-    var JOB_COLOR = { ranger: '20,184,166', mage: '45,212,191', guardian: '96,165,250', assassin: '244,114,182', hunter: '245,197,66' }
+    var JOB_GLOW = { ranger: 'red', mage: 'purple', guardian: 'cyan', assassin: 'red', hunter: 'gold' }
+    var JOB_COLOR = { ranger: '239,68,68', mage: '167,139,250', guardian: '59,130,246', assassin: '244,114,182', hunter: '245,197,66' }
     var jc = JOB_COLOR[s.job] || JOB_COLOR.ranger
     ctx.globalAlpha = 0.55
     ctx.drawImage(this.glow[JOB_GLOW[s.job] || 'green'], -40, -40, 80, 80)
