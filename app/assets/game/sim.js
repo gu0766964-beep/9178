@@ -651,7 +651,7 @@
     else if (k === 'bomb') {
       // 清屏轰炸：对视野内所有敌人造成一次大范围伤害
       damageInRadius(s, s.player.x, s.player.y, Math.max(s.view.w, s.view.h), 600 + 120 * s.wave, 'nova')
-      s.effects.push({ kind: 'nova', x: s.player.x, y: s.player.y, r: 8, maxR: Math.max(s.view.w, s.view.h), life: 0.5, max: 0.5, hit: [] })
+      s.effects.push({ kind: 'nova', src: 'bomb', x: s.player.x, y: s.player.y, r: 8, maxR: Math.max(s.view.w, s.view.h), life: 0.5, max: 0.5, hit: [] })
       s.camera.shake = 10
     }
     else if (k === 'slow') {
@@ -1032,7 +1032,7 @@
         p.iframe = 2.4
         p.hurtFlash = 0
         damageInRadius(s, p.x, p.y, 320, 900, 'nova')
-        s.effects.push({ kind: 'nova', x: p.x, y: p.y, r: 8, maxR: 330, life: 0.5, max: 0.5, hit: [] })
+        s.effects.push({ kind: 'nova', src: 'revive', x: p.x, y: p.y, r: 8, maxR: 330, life: 0.5, max: 0.5, hit: [] })
         s.camera.shake = 10
         pushText(s, p.x, p.y - 30, '复活', '#ffce5c', 1.2)
         return
@@ -1380,7 +1380,8 @@
       var ty = target.y
       // 带上出发点（武器高度）：卡俄斯的雷击要画命运红线从法杖连到落点，
       // 落点随机但红线把「是她打的」说清楚，不再像天上自己劈下来
-      s.effects.push({ kind: 'bolt', x: tx, y: ty, r: st.radius, life: 0.28, max: 0.28, fromX: s.player.x + (s.player.face || 1) * 18, fromY: s.player.y - 30 })
+      var ba = Math.atan2(ty - s.player.y, tx - s.player.x)
+      s.effects.push({ kind: 'bolt', x: tx, y: ty, r: st.radius, life: 0.28, max: 0.28, fromX: s.player.x + Math.cos(ba) * 18, fromY: s.player.y - 30 + Math.sin(ba) * 7 })
       damageInRadius(s, tx, ty, st.radius, st.dmg, 'bolt')
       s.camera.shake = Math.min(8, s.camera.shake + 1.4)
     }
@@ -1433,7 +1434,7 @@
   function fireNova(s) {
     var w = s.weapons.nova
     var st = WEAPONS.nova.stat(w.level)
-    s.effects.push({ kind: 'nova', x: s.player.x, y: s.player.y, r: 8, maxR: st.radius, life: 0.45, max: 0.45, hit: [] })
+    s.effects.push({ kind: 'nova', src: 'weapon', x: s.player.x, y: s.player.y, r: 8, maxR: st.radius, life: 0.45, max: 0.45, hit: [] })
     s.camera.shake = Math.min(10, s.camera.shake + 2.6)
   }
 
@@ -1462,10 +1463,11 @@
     var w = s.weapons.chain
     var st = WEAPONS.chain.stat(w.level)
     var p = s.player
-    var from = { x: p.x, y: p.y }
-    var cur = nearestEnemy(s, from.x, from.y, st.range)
+    var cur = nearestEnemy(s, p.x, p.y, st.range)
     if (!cur) return
     noteAttack(s, Math.atan2(cur.y - p.y, cur.x - p.x), 'chain')
+    // 首段从武器高度出发（旧版从裙摆腰部坐标连出，像从裙子里放电）
+    var from = muzzle(p, Math.atan2(cur.y - p.y, cur.x - p.x))
     var segs = [{ x: from.x, y: from.y }, { x: cur.x, y: cur.y }]
     var hit = [cur.id]
     damageEnemy(s, cur, st.dmg, from.x, from.y, 'chain')
@@ -1516,7 +1518,7 @@
     var st = WEAPONS.laser.stat(w.level)
     var a0 = s.rng() * TAU
     s.effects.push({
-      kind: 'laser', x: s.player.x, y: s.player.y, a0: a0, len: st.len,
+      kind: 'laser', x: s.player.x, y: s.player.y - 15, a0: a0, len: st.len,
       width: st.width, dps: st.dps, sweep: st.sweep, life: st.sweep, max: st.sweep, tick: 0,
     })
   }
@@ -1532,8 +1534,9 @@
     for (var i = 0; i < st.count; i++) {
       var off = (i - (st.count - 1) / 2) * st.spread
       var a = baseA + off
+      var mzM = muzzle(p, a)
       s.bullets.push({
-        kind: 'moon', x: p.x, y: p.y,
+        kind: 'moon', x: mzM.x, y: mzM.y,
         vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed,
         r: 13, dmg: st.dmg, pierce: 999, life: 4, hits: [], angle: a,
         boomerang: true, phase: 'out', age: 0, outTime: st.outTime, speed: st.speed,
@@ -1552,8 +1555,9 @@
     var baseA = s.rng() * TAU
     for (var i = 0; i < st.count; i++) {
       var a = baseA + (i * TAU) / st.count
+      var mzP = muzzle(p, a)
       s.bullets.push({
-        kind: 'petal', x: p.x, y: p.y,
+        kind: 'petal', x: mzP.x, y: mzP.y,
         vx: Math.cos(a) * st.speed, vy: Math.sin(a) * st.speed,
         r: 9, dmg: st.dmg, pierce: st.pierce, life: 1.7, hits: [], angle: a,
         spiral: st.spiral * dir, spin: dir,
@@ -2056,7 +2060,7 @@
           if (e.wind <= 0) {
             s.camera.shake = Math.min(12, s.camera.shake + 6)
             spawnParticles(s, e.x, e.y, e.color, 16)
-            s.effects.push({ kind: 'nova', x: e.x, y: e.y, r: 8, maxR: 105, life: 0.4, max: 0.4, hit: [] })
+            s.effects.push({ kind: 'nova', src: 'bomber', x: e.x, y: e.y, r: 8, maxR: 105, life: 0.4, max: 0.4, hit: [] })
             var bdx = p.x - e.x, bdy = p.y - e.y
             if (bdx * bdx + bdy * bdy < (105 + p.r) * (105 + p.r)) hurtPlayer(s, e.dmg, null, e.x, e.y)
             e.hp = 0
@@ -2411,6 +2415,10 @@
       f.life -= dt
       if (f.kind === 'nova') {
         f.r = f.maxR * (1 - Math.max(0, f.life) / f.max)
+        // 只有武器冲击波的环造成伤害；清屏/复活已在触发时结算，
+        // 爆裂者自爆只伤玩家——旧版四种环共用伤害逻辑，自爆环会
+        // 借玩家的冲击波数值反打敌人、清屏复活还会双重伤害
+        if (f.src !== 'weapon') continue
         // 逐帧范围内的敌人受到伤害（用 hit 去重）
         ;(function (ff) {
           forEachNear(s, ff.x, ff.y, ff.r + 30, function (ed) {
@@ -2437,6 +2445,9 @@
           }
         }
       } else if (f.kind === 'laser') {
+        // 死光附着角色：扫射期间光束原点跟随武器高度，
+        // 旧版钉在出手原地，边走边扫时光束脱手在身后自己转
+        f.x = p.x; f.y = p.y - 15
         // 死光：旋转扫射期间持续伤害光束上的敌人
         var prog = 1 - Math.max(0, f.life) / f.max
         var a = f.a0 + f.sweep * TAU * prog * 0.55

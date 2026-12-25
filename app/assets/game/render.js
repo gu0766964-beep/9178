@@ -445,17 +445,53 @@
       var f = fx[fi]
       var k = Math.max(0, f.life / f.max)
       if (f.kind === 'nova') {
-        ctx.strokeStyle = 'rgba(' + jobRgb(s) + ',' + (k * 0.85) + ')' // 冲击波跟随角色身份色
+        // 爆裂者自爆环是危险信号：橙红（与爆裂者本体同色）+内圈细环，
+        // 不穿玩家身份色免得误读成自己的冲击波；其余冲击波跟随角色身份色
+        var hostileNova = f.src === 'bomber'
+        ctx.strokeStyle = hostileNova
+          ? 'rgba(255,122,69,' + (k * 0.9).toFixed(3) + ')'
+          : 'rgba(' + jobRgb(s) + ',' + (k * 0.85) + ')' // 冲击波跟随角色身份色
         ctx.lineWidth = 6 * k + 1
         ctx.beginPath()
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2)
         ctx.stroke()
+        if (hostileNova && f.r > 14) {
+          ctx.strokeStyle = 'rgba(255,90,60,' + (k * 0.45).toFixed(3) + ')'
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.arc(f.x, f.y, f.r * 0.72, 0, Math.PI * 2)
+          ctx.stroke()
+        }
       } else if (f.kind === 'boom') {
-        var br = f.maxR * (1 - k)
-        ctx.fillStyle = 'rgba(255,190,90,' + (k * 0.5) + ')'
+        // 蜜杏追踪箭爆开花火：蜂蜜金花环+杏色花瓣+奶油白芯，
+        // 与箭杆/尾羽同色系；旧版一整块橙色实心圆 alpha 0.5 盖住
+        // 角色与怪物，像过曝光团。改环+瓣后中心透空、本体可读
+        var br = Math.max(6, f.maxR * (1 - k))
+        ctx.save()
+        ctx.lineCap = 'round'
+        ctx.strokeStyle = 'rgba(232,168,62,' + (k * 0.8).toFixed(3) + ')'
+        ctx.lineWidth = 3.2 * k + 1
         ctx.beginPath()
         ctx.arc(f.x, f.y, br, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.fillStyle = 'rgba(245,185,113,' + (k * 0.75).toFixed(3) + ')'
+        for (var pi2 = 0; pi2 < 6; pi2++) {
+          var pa = pi2 * Math.PI / 3 + (1 - k) * 0.9
+          var px2 = f.x + Math.cos(pa) * br * 0.82
+          var py2 = f.y + Math.sin(pa) * br * 0.82
+          ctx.save()
+          ctx.translate(px2, py2)
+          ctx.rotate(pa)
+          ctx.beginPath()
+          ctx.ellipse(0, 0, 7 * k + 2, 3.2 * k + 1, 0, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.restore()
+        }
+        ctx.fillStyle = 'rgba(255,246,224,' + (k * 0.8).toFixed(3) + ')'
+        ctx.beginPath()
+        ctx.arc(f.x, f.y, Math.max(2, br * 0.12), 0, Math.PI * 2)
         ctx.fill()
+        ctx.restore()
       } else if (f.kind === 'chain') {
         // 连锁闪电：沿路径折线，身份色外弧+白芯（旧版恒冰蓝，
         // 卡俄斯绯红/夜樱樱粉/蜜杏蜂蜜金拿了都像晴音的电）

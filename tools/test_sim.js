@@ -726,8 +726,10 @@ console.log('--- 18) 忍者双刀 + 伤害飘字合并 ---')
   Sim.step(s, 1 / 60, { x: 0, y: 0 })
   var bolts = s.effects.filter(function (e) { return e.kind === 'bolt' })
   check(bolts.length >= 1, '卡俄斯雷击落下（n=' + bolts.length + '）')
-  check(bolts.every(function (e) { return Math.abs(e.fromX - s.player.x) === 18 && e.fromY === s.player.y - 30 }),
-    '雷击特效带法杖出发点（命运红线起点）')
+  check(bolts.every(function (e) {
+    return (e.fromX - s.player.x) * (e.x - s.player.x) > 0 &&
+      e.fromY < s.player.y - 25 && Math.abs(e.fromX - s.player.x) <= 18
+  }), '雷击特效带法杖出发点（红线起点朝落点方向、法杖高度）')
   var fs = require('fs')
   var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
   check(renderSrc.indexOf('chaosBolt') >= 0 && renderSrc.indexOf('225,29,72') >= 0,
@@ -830,6 +832,89 @@ console.log('--- 18) 忍者双刀 + 伤害飘字合并 ---')
   var sheet = Buffer.from(uris[1].split(',')[1], 'base64')
   check(sheet.readUInt32BE(16) === 2592 && sheet.readUInt32BE(20) === 583,
     'assassin 图集 2592x583（六帧 432x583）')
+})()
+
+;(function () {
+  console.log('\n[28] 蜜杏追踪箭爆开花火')
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf('蜜杏追踪箭爆开花火') >= 0 &&
+    renderSrc.indexOf('232,168,62') >= 0, 'render 爆开蜂蜜金花环+杏色花瓣')
+  check(renderSrc.indexOf('255,190,90') < 0, 'render 不再橙色实心圆盖住本体')
+})()
+
+
+;(function () {
+  console.log('\n[29] 冲击波来源区分（自爆环不借玩家伤害）')
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  function scene(src) {
+    var s = Sim.create({ seed: 601, view: { w: 420, h: 820 }, job: 'guardian' })
+    s.waveActive = true; s.spawnQueue = []
+    s.weapons = { nova: { level: 3, timer: 999 } }
+    var e = dummy(990301, 60, 0); s.enemies.push(e)
+    s.effects.push({ kind: 'nova', src: src, x: 0, y: 0, r: 8, maxR: 200, life: 0.45, max: 0.45, hit: [] })
+    for (var i = 0; i < 30; i++) Sim.step(s, 1 / 60, { x: 0, y: 0 })
+    return e.hp
+  }
+  check(scene('bomber') === 100000, '爆裂者自爆环不伤害敌人（不借玩家冲击波数值）')
+  check(scene('bomb') === 100000 && scene('revive') === 100000,
+    '清屏/复活视觉环不重复伤害（触发时已结算）')
+  check(scene('weapon') < 100000, '武器冲击波环照常伤害敌人')
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf('爆裂者自爆环是危险信号') >= 0 &&
+    renderSrc.indexOf('255,122,69') >= 0, 'render 自爆环橙红危险色（不穿玩家身份色）')
+})()
+
+;(function () {
+  console.log('\n[30] 剩余武器出手点统一武器高度+死光跟随')
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  function scene(weapons) {
+    var s = Sim.create({ seed: 701, view: { w: 420, h: 820 }, job: 'ranger' })
+    s.waveActive = true; s.spawnQueue = []
+    s.weapons = weapons
+    s.enemies.push(dummy(990401, 180, 0))
+    return s
+  }
+  // 连锁首段从武器高度出发，不再从裙摆坐标连出
+  var sc = scene({ chain: { level: 1, timer: 0 } })
+  Sim.step(sc, 1 / 60, { x: 0, y: 0 })
+  var chain = sc.effects.filter(function (e) { return e.kind === 'chain' })[0]
+  check(!!chain && chain.segs[0].x > sc.player.x + 10 &&
+    Math.abs(chain.segs[0].y - (sc.player.y - 15)) < 2,
+    '连锁首段武器高度出发')
+  // 月轮/花瓣刃从武器高度飞出
+  var sm = scene({ moon: { level: 1, timer: 0 } })
+  Sim.step(sm, 1 / 60, { x: 0, y: 0 })
+  var moons = sm.bullets.filter(function (b) { return b.kind === 'moon' })
+  check(moons.length >= 1 && moons.every(function (b) { return b.y < sm.player.y - 5 }),
+    '月轮武器高度飞出（n=' + moons.length + '）')
+  var sp = scene({ petal: { level: 1, timer: 0 } })
+  Sim.step(sp, 1 / 60, { x: 0, y: 0 })
+  var petals = sp.bullets.filter(function (b) { return b.kind === 'petal' })
+  check(petals.length >= 1 && petals.every(function (b) {
+    return Math.hypot(b.x - sp.player.x, b.y - sp.player.y) > 3
+  }), '花瓣刃武器高度飞出（n=' + petals.length + '）')
+  // 死光扫射期间跟随角色，不脱手钉在原地
+  var sl = scene({ laser: { level: 1, timer: 0 } })
+  Sim.step(sl, 1 / 60, { x: 1, y: 0 })
+  for (var i = 0; i < 30; i++) Sim.step(sl, 1 / 60, { x: 1, y: 0 })
+  var laser = sl.effects.filter(function (e) { return e.kind === 'laser' })[0]
+  check(!!laser && Math.abs(laser.x - sl.player.x) < 0.01 &&
+    Math.abs(laser.y - (sl.player.y - 15)) < 0.01 && sl.player.x > 20,
+    '死光跟随角色武器高度（玩家已移动 x=' + Math.round(sl.player.x) + '）')
 })()
 
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
