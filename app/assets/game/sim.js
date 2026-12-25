@@ -1381,7 +1381,9 @@
       // 带上出发点（武器高度）：卡俄斯的雷击要画命运红线从法杖连到落点，
       // 落点随机但红线把「是她打的」说清楚，不再像天上自己劈下来
       var ba = Math.atan2(ty - s.player.y, tx - s.player.x)
-      s.effects.push({ kind: 'bolt', x: tx, y: ty, r: st.radius, life: 0.28, max: 0.28, fromX: s.player.x + Math.cos(ba) * 18, fromY: s.player.y - 30 + Math.sin(ba) * 7 })
+      // 红线起点带相对偏移：特效存续 0.28s 内角色还会走，起点在更新里
+      // 跟随角色（见效果更新），不再钉在出手原地与法杖脱节
+      s.effects.push({ kind: 'bolt', x: tx, y: ty, r: st.radius, life: 0.28, max: 0.28, fromDX: Math.cos(ba) * 18, fromDY: -30 + Math.sin(ba) * 7, fromX: s.player.x + Math.cos(ba) * 18, fromY: s.player.y - 30 + Math.sin(ba) * 7 })
       damageInRadius(s, tx, ty, st.radius, st.dmg, 'bolt')
       s.camera.shake = Math.min(8, s.camera.shake + 1.4)
     }
@@ -2414,6 +2416,10 @@
       var f = fx[i]
       f.life -= dt
       if (f.kind === 'nova') {
+        // 冲击波以自身为中心：武器/清屏/复活环中心跟随角色，
+        // 边走边炸时环与判定不再留在身后脱手；爆裂者自爆环
+        // 留在敌人处（危险信号位置不能跟着玩家跑）
+        if (f.src !== 'bomber') { f.x = p.x; f.y = p.y }
         f.r = f.maxR * (1 - Math.max(0, f.life) / f.max)
         // 只有武器冲击波的环造成伤害；清屏/复活已在触发时结算，
         // 爆裂者自爆只伤玩家——旧版四种环共用伤害逻辑，自爆环会
@@ -2443,6 +2449,17 @@
             s.camera.shake = Math.min(10, s.camera.shake + 1.2)
             f.life = 0.4
           }
+        }
+      } else if (f.kind === 'bolt') {
+        // 命运红线起点跟随角色：伤害出手瞬间已结算，这里只让红线
+        // 一端始终连在法杖上，边走边劈不再脱手悬空
+        if (f.fromDX !== undefined) { f.fromX = p.x + f.fromDX; f.fromY = p.y + f.fromDY }
+      } else if (f.kind === 'chain') {
+        // 连锁首段跟随武器高度：伤害出手瞬间已结算，首段随角色
+        // 移动重算 muzzle 朝向第一目标，不再钉在出手原地脱手
+        if (f.segs && f.segs.length >= 2) {
+          var cmz = muzzle(p, Math.atan2(f.segs[1].y - p.y, f.segs[1].x - p.x))
+          f.segs[0].x = cmz.x; f.segs[0].y = cmz.y
         }
       } else if (f.kind === 'laser') {
         // 死光附着角色：扫射期间光束原点跟随武器高度，

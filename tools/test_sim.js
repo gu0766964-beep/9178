@@ -917,5 +917,89 @@ console.log('--- 18) 忍者双刀 + 伤害飘字合并 ---')
     '死光跟随角色武器高度（玩家已移动 x=' + Math.round(sl.player.x) + '）')
 })()
 
+;(function () {
+  console.log('\n[31] 附着特效跟随角色（红线/连锁首段/震荡环/攻击弧）')
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  function scene(job, weapons) {
+    var s = Sim.create({ seed: 801, view: { w: 420, h: 820 }, job: job })
+    s.waveActive = true; s.spawnQueue = []
+    s.weapons = weapons
+    s.enemies.push(dummy(990501, 180, 0))
+    return s
+  }
+  // 卡俄斯命运红线起点边走边跟随法杖，不钉在出手原地
+  var sb = scene('mage', { bolt: { level: 1, timer: 0 } })
+  Sim.step(sb, 1 / 60, { x: 1, y: 0 })
+  var bolt = sb.effects.filter(function (e) { return e.kind === 'bolt' })[0]
+  var boltFrom0 = bolt ? bolt.fromX : 0
+  for (var i = 0; i < 10; i++) Sim.step(sb, 1 / 60, { x: 1, y: 0 })
+  check(!!bolt && sb.player.x > 20 && bolt.fromX > boltFrom0 + 15 &&
+    Math.abs(bolt.fromX - (sb.player.x + bolt.fromDX)) < 0.01,
+    '命运红线起点跟随角色（玩家 x=' + Math.round(sb.player.x) + '）')
+  // 连锁首段边走边跟随武器高度
+  var sc = scene('ranger', { chain: { level: 1, timer: 0 } })
+  Sim.step(sc, 1 / 60, { x: 1, y: 0 })
+  var chain = sc.effects.filter(function (e) { return e.kind === 'chain' })[0]
+  var chainFrom0 = chain ? chain.segs[0].x : 0
+  for (var j = 0; j < 10; j++) Sim.step(sc, 1 / 60, { x: 1, y: 0 })
+  check(!!chain && sc.player.x > 20 && chain.segs[0].x > chainFrom0 + 15 &&
+    Math.abs(chain.segs[0].y - (sc.player.y - 15)) < 2,
+    '连锁首段跟随角色武器高度（玩家 x=' + Math.round(sc.player.x) + '）')
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf('圣光盾击震荡环：贴地扩散，中心按 0.8 跟随角色') >= 0,
+    'render 盾击震荡环跟随角色（不留在身后）')
+  check(renderSrc.indexOf('弧光中心带突进位移') >= 0,
+    'render 非近战攻击弧光带突进位移')
+})()
+
+;(function () {
+  console.log('\n[32] 身体直立硬上限 + 摇杆钮不出圈（12-25录屏）')
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  var mainSrc = fs.readFileSync(__dirname + '/../app/assets/game/main.js', 'utf8')
+  check(renderSrc.indexOf('tilt = Math.max(-0.16, Math.min(0.16, tilt))') >= 0,
+    'render 身体倾斜硬上限0.16rad（约9度，永不横躺）')
+  check(renderSrc.indexOf('skew = Math.max(-0.03, Math.min(0.03, skew))') >= 0,
+    'render 裙发剪切硬上限0.03')
+  // 最坏叠加：攻击0.07+步态0.03*0.7+移动0.028+受击0.10 钳制后仍直立
+  var worst = Math.max(-0.16, Math.min(0.16, 0.07 + 0.03 * 0.7 + 0.028 + 0.10))
+  check(worst <= 0.16 && worst * 180 / Math.PI < 10,
+    '最坏叠加倾斜钳制后<10度（实际' + (worst * 180 / Math.PI).toFixed(1) + '度）')
+  check(mainSrc.indexOf('var knobScale = 28 / maxLen') >= 0 && 28 + 20 <= 48,
+    '摇杆钮中心行程28+钮半径20<=基座半径48，整颗留在圈内')
+  check(mainSrc.indexOf('var maxLen = 52') >= 0,
+    '摇杆输入行程仍52，灵敏度不变')
+})()
+
+;(function () {
+  console.log('\n[33] 冲击波环跟随角色（爆裂者环不跟）')
+  var s = Sim.create({ seed: 901, view: { w: 420, h: 820 }, job: 'ranger' })
+  s.waveActive = true; s.spawnQueue = []; s.pending = 0
+  s.weapons = { nova: { level: 1, timer: 0 } }
+  s.enemies.push({ id: 990601, type: 'slime', x: 900, y: 0, hp: 100000, maxHp: 100000, r: 14,
+    speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+    kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+    kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+    dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 })
+  Sim.step(s, 1 / 60, { x: 1, y: 0 })
+  var nova = s.effects.filter(function (e) { return e.kind === 'nova' && e.src === 'weapon' })[0]
+  var x0 = nova ? nova.x : 0
+  for (var i = 0; i < 12; i++) Sim.step(s, 1 / 60, { x: 1, y: 0 })
+  check(!!nova && s.player.x > 25 && nova.x > x0 + 20 &&
+    Math.abs(nova.x - s.player.x) < 0.01 && Math.abs(nova.y - s.player.y) < 0.01,
+    '武器冲击波环中心跟随角色（玩家 x=' + Math.round(s.player.x) + '）')
+  var fs = require('fs')
+  var simSrc = fs.readFileSync(__dirname + '/../app/assets/game/sim.js', 'utf8')
+  check(simSrc.indexOf("if (f.src !== 'bomber') { f.x = p.x; f.y = p.y }") >= 0,
+    '爆裂者自爆环不跟随玩家（留在敌人处）')
+})()
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

@@ -661,13 +661,18 @@
         }
         ctx.restore()
       } else if (f.kind === 'shock') {
-        // 圣光盾击震荡环：贴地扩散
+        // 圣光盾击震荡环：贴地扩散，中心按 0.8 跟随角色（与挥砍
+        // 弧光一致）——旧版钉在出手原地，边走边盾击时金环留在
+        // 身后、脚下反而没环，像环从地面自己冒出来。纯视觉环，
+        // 判定在出手瞬间已结算，跟随不改数值
         var sr = f.maxR * (1 - k)
+        var shx = f.x + (s.player.x - f.x) * 0.8
+        var shy = f.y + (s.player.y - f.y) * 0.8
         ctx.save()
         ctx.strokeStyle = 'rgba(255,214,140,' + (k * 0.34).toFixed(3) + ')'
         ctx.lineWidth = 3.5 * k + 1
         ctx.beginPath()
-        ctx.ellipse(f.x, f.y + 16, sr, sr * 0.36, 0, 0, Math.PI * 2)
+        ctx.ellipse(shx, shy + 16, sr, sr * 0.36, 0, 0, Math.PI * 2)
         ctx.stroke()
         ctx.restore()
       } else if (f.kind === 'bolt') {
@@ -2191,6 +2196,10 @@
     var recX = (o.hurtDX || 0) * 3.6 * hurtK
     var recY = (o.hurtDY || 0) * 1.6 * hurtK
     if (hurtK > 0) { tilt += (o.hurtDX || 0) * 0.10 * hurtK * face; squash *= 1 - 0.045 * hurtK }
+    // 身体直立硬上限：攻击倾+步态摇+移动倾+受击后仰叠满也不许超过约9度，
+    // 任何方向移动/攻击/受击都不会整个人横躺（18:15、12-25录屏教训）
+    tilt = Math.max(-0.16, Math.min(0.16, tilt))
+    skew = Math.max(-0.03, Math.min(0.03, skew))
     ctx.save()
     ctx.translate(lungeX + swayX + recX, 19 + bob + lungeY + recY) // 锚点=脚底，与脚下光圈中心（R*1.42≈18.5）贴合，不悬空
     ctx.rotate(tilt * face)
@@ -2484,7 +2493,9 @@
         ctx.lineWidth = 2
         ctx.lineCap = 'round'
         ctx.beginPath()
-        ctx.arc(0, -R * 0.5, R * 2.05, aa - 0.24, aa + 0.24)
+        // 弧光中心带突进位移：身体前冲时弧光跟着走，旧版钉在
+        // 角色原点、身体冲出去了弧还留在身后半个身位
+        ctx.arc(lungeX, -R * 0.5 + lungeY, R * 2.05, aa - 0.24, aa + 0.24)
         ctx.stroke()
         ctx.restore()
       }

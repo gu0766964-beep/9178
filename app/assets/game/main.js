@@ -1414,7 +1414,11 @@
       dy = (dy / len) * maxLen
       len = maxLen
     }
-    el.stick.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)'
+    // 钮视觉行程与输入行程分离：基座半径48、钮半径20，钮中心最多走28
+    // 才能整颗留在圈内；旧版钮中心走满52跑到圈外大半（2026-12-25录屏）。
+    // 输入归一化仍按52的手指行程，灵敏度/满速手感不变。
+    var knobScale = 28 / maxLen
+    el.stick.style.transform = 'translate(' + (dx * knobScale).toFixed(1) + 'px,' + (dy * knobScale).toFixed(1) + 'px)'
     var dead = 6
     if (len < dead) {
       input.x = input.y = 0
