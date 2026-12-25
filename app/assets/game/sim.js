@@ -1152,7 +1152,13 @@
     if (p.atkFaceT > 0 && (p.atkPrio || 0) > prio) return
     p.aim = angle
     p.attackAim = angle
-    if (Math.cos(angle) > 0.22) p.face = 1
+    // 移动中朝向跟随摇杆（2026-12-25 用户实机：拉摇杆时角色总背对摇杆、
+    // 全部方向反着）。攻击判定/弧光/弹道仍严格朝怪物（attackAim 不变），
+    // 但身体不再被自动攻击锁脸盖过移动方向；静止或纯上下移动时，
+    // 攻击朝向照常生效（回身砍身后敌人）。
+    if ((p.inputX || 0) > 0.18) p.face = 1
+    else if ((p.inputX || 0) < -0.18) p.face = -1
+    else if (Math.cos(angle) > 0.22) p.face = 1
     else if (Math.cos(angle) < -0.22) p.face = -1
     p.atkFaceT = 0.32
     p.atkPrio = prio
@@ -1757,12 +1763,16 @@
     // 步态相位按实际移动距离推进：步频与移速严格匹配，不滑步不漂移
     var movedDist = Math.hypot(p.vx, p.vy) * dt
     if (movedDist > 0) p.walkPhase += (movedDist / (STRIDE[s.job] || 64)) * TAU
-    // 朝向：攻击锁定期内朝向目标优先；平时跟随移动方向（带迟滞，纯上下移动不乱翻，
-    // 向左/后退明确翻转为朝左，静止保持最后朝向）
+    // 朝向：只要摇杆有明确横向分量，身体就朝摇杆方向（带迟滞，纯上下
+    // 移动不乱翻，静止保持最后朝向）；攻击锁脸只在静止/纯上下时生效，
+    // 不再让边跑边打的角色背对摇杆（2026-12-25 用户实机反馈）。
+    p.inputX = ix
+    p.inputY = iy
     if (p.atkFaceT > 0) {
       p.atkFaceT -= dt
       if (p.atkFaceT <= 0) p.atkPrio = 0
-    } else if (ix > 0.18) {
+    }
+    if (ix > 0.18) {
       p.face = 1
     } else if (ix < -0.18) {
       p.face = -1

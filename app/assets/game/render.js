@@ -1940,7 +1940,8 @@
     hunter:   { 4: 3.4, 5: 7.5 },
   }
   var PORTRAIT_SCALE = 0.971
-  var PORTRAIT_DX = { assassin: -2.9 }
+  // 忍者立绘 v42 已水平翻转（朝向统一），重心偏移随之镜像：-2.9 -> +2.9
+  var PORTRAIT_DX = { assassin: 2.9 }
 
   function drawPaintedGirl(ctx, jobId, o) {
     var face = o.face >= 0 ? 1 : -1

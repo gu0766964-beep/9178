@@ -331,13 +331,20 @@ console.log('--- 9) 近战重做：剑士连斩 / 圣骑士盾击 / 朝向与步
   check(f.player.face === -1, '纯向上移动不乱翻朝向')
   for (var c2 = 0; c2 < 20; c2++) Sim.step(f, 1/60, { x: 1, y: 0 })
   check(f.player.face === 1, '向右移动角色朝右')
-  // 攻击朝向优先：向右跑但敌人左后方，攻击瞬间朝向敌人
+  // 移动中朝向跟随摇杆（2026-12-25 用户：拉摇杆角色总背对摇杆）：
+  // 向右跑敌人左后方，身体朝右（摇杆方向），挥砍判定仍朝左后方敌人
   var atk = mk('ranger')
   atk.enemies.push(dummy(910004, -70, 0))
   atk.weapons.sword.timer = 0
   Sim.step(atk, 1/60, { x: 1, y: 0 })
-  check(atk.player.face === -1 && Math.abs(Math.abs(atk.player.attackAim) - Math.PI) < 0.01,
-    '攻击朝向锁定怪物（向右跑也回身砍左后方敌人）')
+  check(atk.player.face === 1 && Math.abs(Math.abs(atk.player.attackAim) - Math.PI) < 0.01,
+    '移动中身体朝摇杆方向，挥砍判定仍朝怪物')
+  // 静止时攻击朝向照常生效：站着回身砍左后方敌人
+  var atk2 = mk('ranger')
+  atk2.enemies.push(dummy(910005, -70, 0))
+  atk2.weapons.sword.timer = 0
+  Sim.step(atk2, 1/60, { x: 0, y: 0 })
+  check(atk2.player.face === -1, '静止时攻击朝向锁定怪物')
   // 步态：相位按移动距离推进，半速输入步频减半
   function phaseAfter(input) {
     var w = mk('ranger'); w.weapons = {}; w.weaponOrder = []
@@ -525,6 +532,49 @@ console.log('--- 16) 攻击帧身体重心横向校准 ---')
     var dxBlock = renderSrc.slice(renderSrc.indexOf('var FRAME_DX'), renderSrc.indexOf('var PORTRAIT_SCALE'))
     var m = dxBlock.match(new RegExp(id + ':\\s*\\{[^}]*5: ([0-9.]+)'))
     check(!!m && parseFloat(m[1]) >= 3, id + ' 攻击帧有 >=3px 重心回正（' + (m && m[1]) + '）')
+  })
+})()
+
+
+console.log('--- 17) 摇杆朝向：八方向 x 五角色 ---')
+;(function () {
+  // 2026-12-25 用户实机：拉摇杆角色不面向摇杆、全部方向反着、基本五人都有。
+  // 逐方向验证：速度方向与输入一致；有横向分量时 face 与输入同号；
+  // 纯上下不乱翻；边跑边打（敌人反方向）身体仍朝摇杆、attackAim 朝敌人。
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  var dirs = [[1,0],[-1,0],[0,1],[0,-1],[0.707,0.707],[-0.707,0.707],[0.707,-0.707],[-0.707,-0.707]]
+  ;['ranger','mage','guardian','assassin','hunter'].forEach(function (job) {
+    var okAll = true, detail = ''
+    dirs.forEach(function (d) {
+      var s = Sim.create({ seed: 99, view: { w: 420, h: 820 }, job: job })
+      s.waveActive = true; s.spawnQueue = []; s.weapons = {}; s.weaponOrder = []
+      s.player.face = d[0] < 0 ? 1 : -1 // 从反方向起步，验证真的翻过来
+      for (var i = 0; i < 30; i++) { s.paused = false; s.pending = 0; Sim.step(s, 1/60, { x: d[0], y: d[1] }) }
+      var velOk = (d[0] === 0 || Math.sign(s.player.vx) === Math.sign(d[0])) &&
+                  (d[1] === 0 || Math.sign(s.player.vy) === Math.sign(d[1]))
+      var faceOk = d[0] === 0 ? true : s.player.face === Math.sign(d[0])
+      if (!velOk || !faceOk) { okAll = false; detail = ' dir=' + d + ' v=' + s.player.vx.toFixed(0) + ',' + s.player.vy.toFixed(0) + ' face=' + s.player.face }
+    })
+    check(okAll, job + ' 八方向移动与朝向跟随摇杆' + detail)
+    // 边跑边打：敌人固定在移动反方向，身体朝摇杆、攻击判定朝敌人
+    var s2 = Sim.create({ seed: 100, view: { w: 420, h: 820 }, job: job })
+    s2.waveActive = true; s2.spawnQueue = []
+    s2.enemies.push(dummy(970001, -70, 0))
+    Object.keys(s2.weapons).forEach(function (k) { s2.weapons[k].timer = 0 })
+    for (var j = 0; j < 10; j++) { s2.paused = false; s2.pending = 0; Sim.step(s2, 1/60, { x: 1, y: 0 }) }
+    check(s2.player.face === 1, job + ' 向右跑打左后方敌人时身体朝右（摇杆方向）')
+  })
+  // 素材朝向统一标记：圣骑士/忍者/弓箭手立绘+走路帧已翻转与攻击帧同侧
+  var fs = require('fs')
+  ;['guardian','assassin','hunter'].forEach(function (id) {
+    var src = fs.readFileSync(__dirname + '/../app/assets/game/characters/' + id + '.js', 'utf8')
+    check(src.indexOf('朝向统一') >= 0, id + ' 素材朝向统一（武器侧与攻击帧一致）')
   })
 })()
 
