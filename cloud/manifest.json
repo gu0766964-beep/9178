@@ -1,23 +1,33 @@
 {
   "schema": 2,
-  "versionCode": 102,
-  "versionName": "2.5.70",
+  "versionCode": 103,
+  "versionName": "2.5.71",
   "date": "2026-12-25",
-  "apkUrl": "https://github.com/gu0766964-beep/9178/releases/download/v2.5.70/survivor-2.5.70.apk",
-  "apkSize": 175016635,
-  "apkSha256": "6d17e3a4e874562fc06792b9a8a99b0e6ce93cba1d81e0fdec55ab2798bf2a00",
-  "assetsHash": "43263e3f6ea71eba1f64a654e233bd48",
+  "apkUrl": "https://github.com/gu0766964-beep/9178/releases/download/v2.5.71/survivor-2.5.71.apk",
+  "apkSize": 175200955,
+  "apkSha256": "c88346c491d54dc94f33325a909cd5a1bba3630554dfa36ad3277e3390e71e81",
+  "assetsHash": "cfcc761dbbf4327153922b96eb3cb61b",
   "assetsCount": 32,
   "notice": {
     "add": [
-      "魔法师造型再次重做：银白姬发式长直发、冰蓝大眼、深紫水晶层叠礼裙配大蝴蝶结与金边星饰，紫水晶新月法杖，立绘与走路攻击动作全换，实机辨识度大幅提升"
+      "魔法师换新造型：银白长发红挑染、红瞳、白羽层叠裙配黑衬裙、黑白小翼与红线丝带，红水晶法杖，立绘与走路/施法动作全换",
+      "魔法师职业卡与脚下光圈改为绯红色，与新造型一致"
     ],
-    "fix": [
-      "魔法师上一版整体过淡发灰、实机像一团灰白的问题"
-    ]
+    "fix": []
   },
-  "noticeId": "v2.5.70-102-2026-12-25-e5cf30",
+  "noticeId": "v2.5.71-103-2026-12-25-09e1cd",
   "noticeHistory": [
+    {
+      "id": "v2.5.71-103-2026-12-25-09e1cd",
+      "versionCode": 103,
+      "versionName": "2.5.71",
+      "date": "2026-12-25",
+      "add": [
+        "魔法师换新造型：银白长发红挑染、红瞳、白羽层叠裙配黑衬裙、黑白小翼与红线丝带，红水晶法杖，立绘与走路/施法动作全换",
+        "魔法师职业卡与脚下光圈改为绯红色，与新造型一致"
+      ],
+      "fix": []
+    },
     {
       "id": "v2.5.70-102-2026-12-25-e5cf30",
       "versionCode": 102,
@@ -681,6 +691,16 @@
     }
   ],
   "history": [
+    {
+      "versionCode": 103,
+      "versionName": "2.5.71",
+      "date": "2026-12-25",
+      "add": [
+        "魔法师换新造型：银白长发红挑染、红瞳、白羽层叠裙配黑衬裙、黑白小翼与红线丝带，红水晶法杖，立绘与走路/施法动作全换",
+        "魔法师职业卡与脚下光圈改为绯红色，与新造型一致"
+      ],
+      "fix": []
+    },
     {
       "versionCode": 102,
       "versionName": "2.5.70",

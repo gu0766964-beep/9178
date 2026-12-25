@@ -458,7 +458,7 @@
     ranger:   { id: 'ranger',   name: '近战剑士', weapon: 'sword',   hp: 1.00, spd: 1.12, dmg: 0.00, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { cost: 0 }, desc: '移速 +12% · 初始武器 宝蓝连斩（近战挥砍）',
       pal: { H: '#3b6ef6', h: '#2748a8', C: '#7ea6ff', c: '#3b6ef6' } },
     mage:     { id: 'mage',     name: '魔法师', weapon: 'bolt',    hp: 0.90, spd: 1.00, dmg: 0.12, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { wave: 10 }, desc: '伤害 +12% · 血量 −10% · 初始武器 雷击',
-      pal: { H: '#3b1d6e', h: '#2a1249', C: '#a07bff', c: '#6a43c9' } },
+      pal: { H: '#3a0d16', h: '#20060c', C: '#ff4d6d', c: '#c9183a' } },  // v45 E版黑白红
     guardian: { id: 'guardian', name: '圣骑士', weapon: 'smite',   hp: 1.40, spd: 0.92, dmg: 0.00, pick: 0.00, regen: 0.7, killHeal: 0, unlock: { cost: 600 }, desc: '血量 +40% · 移速 −8% · 每秒回 0.7 血 · 初始武器 圣光盾击（近战震退）',
       pal: { H: '#173e5e', h: '#0f2c45', C: '#59b8ff', c: '#2a7ec4' } },
     assassin: { id: 'assassin', name: '忍者', weapon: 'twin',   hp: 0.90, spd: 1.08, dmg: 0.06, pick: 0.00, regen: 0.0, killHeal: 2, unlock: { kills: 500 }, desc: '移速 +8% · 伤害 +6% · 每次击杀回 2 血 · 初始武器 双刀（扔出回旋）',

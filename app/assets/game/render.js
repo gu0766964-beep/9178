@@ -1852,7 +1852,7 @@
     ctx.clearRect(0, 0, w, h)
     var img = (typeof JOB_SPRITES !== 'undefined' && JOB_SPRITES[jobId]) || null
     if (img && img.complete && img.naturalWidth) {
-      var JOB_COLOR2 = { ranger: '59,110,246', mage: '167,139,250', guardian: '96,165,250', assassin: '244,114,182', hunter: '245,197,66' }
+      var JOB_COLOR2 = { ranger: '59,110,246', mage: '225,29,72', guardian: '96,165,250', assassin: '244,114,182', hunter: '245,197,66' }
       var jc2 = JOB_COLOR2[jobId] || JOB_COLOR2.ranger
       ctx.save()
       // 职业色柔光底 + 地面光圈，衬托立绘
@@ -1940,7 +1940,7 @@
   // （保留一点蹲身前冲的自然感，不补满到僵硬等高），以脚底为锚放大不脱离光圈。
   var FRAME_SCALE = {
     ranger:   { 4: 1.05 },
-    mage:     { 4: 1.08, 5: 1.06 },  // v44 新图集量化：蓄力/前刺面积开方比走路帧 0.92/0.95
+    mage:     { 0: 1.14, 1: 1.14, 2: 1.14, 3: 1.14, 4: 1.16, 5: 1.42 },  // v45 E版图集宽幅（长发羽裙），内容高412/436/307，逐帧放大与五人同高
     guardian: { 4: 1.12, 5: 1.16 },
     assassin: { 4: 1.05, 5: 1.12 },
     hunter:   { 4: 1.06, 5: 1.04 },
@@ -1959,7 +1959,7 @@
   // 横向一直没对齐，正是攻击观感发飘的残因
   var FRAME_DX = {
     ranger:   { 5: 3.0 },
-    mage:     { 5: 5.5 },
+    mage:     { 5: 10.0 },  // v45 前刺帧法杖横伸、身体偏左，回正
     guardian: { 4: 2.8, 5: 4.3 },
     hunter:   { 4: 3.4, 5: 7.5 },
   }
@@ -2201,7 +2201,7 @@
     ctx.fill()
 
     // 脚下只留柔和投影 + 一圈与服装同色的细环标示位置，不再叠大面积辉光/双光圈
-    var JOB_COLOR = { ranger: '59,110,246', mage: '167,139,250', guardian: '96,165,250', assassin: '244,114,182', hunter: '245,197,66' }
+    var JOB_COLOR = { ranger: '59,110,246', mage: '225,29,72', guardian: '96,165,250', assassin: '244,114,182', hunter: '245,197,66' }
     var jc = JOB_COLOR[s.job] || JOB_COLOR.ranger
     var pulse = 0.5 + 0.5 * Math.sin(time * 3.2)
     ctx.save()
