@@ -513,5 +513,21 @@ console.log('--- 15) 移动起停惯性 ---')
 })()
 
 
+console.log('--- 16) 攻击帧身体重心横向校准 ---')
+;(function () {
+  // 蓄力/攻击帧武器伸向一侧使身体偏离光圈中心（弓箭手拉弓帧约 -12.5px），
+  // render 须有 FRAME_DX 逐帧回正且描边与本体同偏移，否则出手像往后跳
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf('var FRAME_DX') >= 0, 'render 含 FRAME_DX 重心校准表')
+  check((renderSrc.match(/\+ fdx/g) || []).length >= 2, '描边与本体绘制都应用 fdx 偏移')
+  ;['ranger', 'mage', 'guardian', 'hunter'].forEach(function (id) {
+    var dxBlock = renderSrc.slice(renderSrc.indexOf('var FRAME_DX'), renderSrc.indexOf('var PORTRAIT_SCALE'))
+    var m = dxBlock.match(new RegExp(id + ':\\s*\\{[^}]*5: ([0-9.]+)'))
+    check(!!m && parseFloat(m[1]) >= 3, id + ' 攻击帧有 >=3px 重心回正（' + (m && m[1]) + '）')
+  })
+})()
+
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

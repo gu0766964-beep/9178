@@ -1926,6 +1926,19 @@
   // 蹲伏型攻击帧（法师/圣骑士/忍者 f5 内容顶 y≈126-140，走路帧 y=59）出手时
   // 额外带一点跃起弧线：读作扑击/盾推的前冲，而不是整个人趴低横躺（18:15 录屏观感）
   var STRIKE_LIFT = { ranger: 0.8, mage: 1.8, guardian: 2.4, assassin: 2.0, hunter: 0.4 }
+  // 蓄力/攻击帧身体重心横向校准（实机 px，朝向空间内、翻转自动镜像）：
+  // 量化躯干+腿部重心 vs 走路帧——弓箭手拉弓帧身体偏左约 12.5px、法师
+  // 前刺帧偏左约 8px、圣骑士盾推帧偏左约 6px（武器伸向右侧把包围盒
+  // 居中了，身体却不在光圈中心），出手瞬间像整个人往后跳、朝上下打
+  // 时更明显（突进横向分量为零补不回来）。按约七成回正保留出招姿态，
+  // 忍者两帧重心本就居中不校准。旧版只有纵向 FRAME_SCALE/跃起补偿，
+  // 横向一直没对齐，正是攻击观感发飘的残因
+  var FRAME_DX = {
+    ranger:   { 5: 3.0 },
+    mage:     { 5: 5.5 },
+    guardian: { 4: 2.8, 5: 4.3 },
+    hunter:   { 4: 3.4, 5: 7.5 },
+  }
   var PORTRAIT_SCALE = 0.971
   var PORTRAIT_DX = { assassin: -2.9 }
 
@@ -2039,14 +2052,15 @@
       if (fr >= 0 && sheet && sheet.complete && sheet.naturalWidth) {
         var H = 88, W = H * SHEET_CELL_W / SHEET_CELL_H // 含边距的绘制高，角色本体与旧版同大但四周有呼吸空间
         var fs = (FRAME_SCALE[jobId] && FRAME_SCALE[jobId][fr]) || 1
+        var fdx = (FRAME_DX[jobId] && FRAME_DX[jobId][fr]) || 0
         var silS = silhouette(sheet, jobId + '-sheet')
         if (silS) {
           ctx.save(); ctx.globalAlpha *= 0.38
           var offs = [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]]
-          for (var oi = 0; oi < 4; oi++) ctx.drawImage(silS, fr * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W * fs / 2 + offs[oi][0], -H * fs * SHEET_FEET_Y / SHEET_CELL_H + offs[oi][1], W * fs, H * fs)
+          for (var oi = 0; oi < 4; oi++) ctx.drawImage(silS, fr * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W * fs / 2 + fdx + offs[oi][0], -H * fs * SHEET_FEET_Y / SHEET_CELL_H + offs[oi][1], W * fs, H * fs)
           ctx.restore()
         }
-        ctx.drawImage(sheet, fr * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W * fs / 2, -H * fs * SHEET_FEET_Y / SHEET_CELL_H, W * fs, H * fs)
+        ctx.drawImage(sheet, fr * SHEET_CELL_W, 0, SHEET_CELL_W, SHEET_CELL_H, -W * fs / 2 + fdx, -H * fs * SHEET_FEET_Y / SHEET_CELL_H, W * fs, H * fs)
       } else if (img && img.complete && img.naturalWidth) {
         var H2 = 88 * PORTRAIT_SCALE, W2 = H2 * img.naturalWidth / img.naturalHeight
         var silP = silhouette(img, jobId)
