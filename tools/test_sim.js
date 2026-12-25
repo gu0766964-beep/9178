@@ -710,5 +710,88 @@ console.log('--- 18) 忍者双刀 + 伤害飘字合并 ---')
   check(!!ma && parseFloat(ma[1]) > 1 && parseFloat(ma[1]) <= 1.05, 'assassin 头像小幅校准（' + (ma && ma[1]) + '）')
 })()
 
+;(function () {
+  console.log('\n[22] 卡俄斯命运红线雷击')
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  var s = Sim.create({ seed: 301, view: { w: 420, h: 820 }, job: 'mage' })
+  s.waveActive = true; s.spawnQueue = []
+  s.enemies.push(dummy(990001, 180, -60))
+  s.weapons.bolt.timer = 0
+  Sim.step(s, 1 / 60, { x: 0, y: 0 })
+  var bolts = s.effects.filter(function (e) { return e.kind === 'bolt' })
+  check(bolts.length >= 1, '卡俄斯雷击落下（n=' + bolts.length + '）')
+  check(bolts.every(function (e) { return Math.abs(e.fromX - s.player.x) === 18 && e.fromY === s.player.y - 30 }),
+    '雷击特效带法杖出发点（命运红线起点）')
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf('chaosBolt') >= 0 && renderSrc.indexOf('225,29,72') >= 0,
+    'render 卡俄斯专属绯红雷光+命运红线')
+})()
+
+;(function () {
+  console.log('\n[23] 蜜杏追踪箭朝目标发射')
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  // 目标在左下方：箭初速必须大致朝目标，不再随机全向
+  var s = Sim.create({ seed: 401, view: { w: 420, h: 820 }, job: 'hunter' })
+  s.waveActive = true; s.spawnQueue = []
+  s.enemies.push(dummy(990101, -160, 120))
+  s.weapons.missile.level = 7; s.weapons.missile.timer = 0 // Lv.7 三箭扇形
+  Sim.step(s, 1 / 60, { x: 0, y: 0 })
+  var arrows = s.bullets.filter(function (b) { return b.kind === 'missile' })
+  check(arrows.length === 3, '蜜杏射出三支追踪箭（n=' + arrows.length + '）')
+  var want = Math.atan2(120, -160)
+  check(arrows.every(function (b) {
+    var d = Math.abs(((Math.atan2(b.vy, b.vx) - want + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
+    return d < 0.35
+  }), '箭初速朝目标方向（扇形散开 <=0.35rad）')
+  var fs = require('fs')
+  var simSrc = fs.readFileSync(__dirname + '/../app/assets/game/sim.js', 'utf8')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(simSrc.indexOf("name: '追踪箭'") >= 0, '武器名改为追踪箭')
+  check(renderSrc.indexOf('蜜杏追踪箭') >= 0, 'render 绘制箭形弹道（非金色光球）')
+})()
+
+;(function () {
+  console.log('\n[24] 星澜宝蓝星屑连斩/晴音太阳盾击')
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  // 星澜连斩三连：第三击 effect 带 third 标记（星屑只在第三击出现）
+  var s = Sim.create({ seed: 501, view: { w: 420, h: 820 }, job: 'ranger' })
+  s.waveActive = true; s.spawnQueue = []
+  s.enemies.push(dummy(990201, 70, 0))
+  var thirds = []
+  for (var i = 0; i < 3; i++) {
+    s.weapons.sword.timer = 0
+    Sim.step(s, 1 / 60, { x: 0, y: 0 })
+    var sl = s.effects.filter(function (e) { return e.kind === 'slash' && e.melee === 'sword' })
+    thirds.push(sl.length ? !!sl[sl.length - 1].third : null)
+    s.effects = []
+  }
+  check(thirds[0] === false && thirds[1] === false && thirds[2] === true,
+    '星澜第三击带 third 标记（' + thirds.join(',') + '）')
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf('96,140,255') >= 0 && renderSrc.indexOf('星澜第三击星屑') >= 0,
+    'render 星澜宝蓝弧光+第三击星屑')
+  check(renderSrc.indexOf('晴音盾击天蓝外缘') >= 0, 'render 晴音金色盾击天蓝外缘')
+})()
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

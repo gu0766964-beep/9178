@@ -136,9 +136,9 @@
     },
     missile: {
       key: 'missile',
-      name: '追踪弹',
+      name: '追踪箭',
       tag: '追踪',
-      desc: '自动追敌的魔法弹，命中后爆炸',
+      desc: '朝目标射出追踪箭，命中后爆开花火',
       max: 8,
       stat: function (l) {
         return {
@@ -152,7 +152,7 @@
       },
       line: function (l) {
         var d = this.stat(l)
-        return '伤害 ' + Math.round(d.dmg) + ' · 弹数 ' + d.count + ' · 冷却 ' + d.cd.toFixed(2) + 's'
+        return '伤害 ' + Math.round(d.dmg) + ' · 箭数 ' + d.count + ' · 冷却 ' + d.cd.toFixed(2) + 's'
       },
     },
     nova: {
@@ -463,7 +463,7 @@
       pal: { H: '#173e5e', h: '#0f2c45', C: '#59b8ff', c: '#2a7ec4' } },
     assassin: { id: 'assassin', name: '忍者', charName: '夜樱', weapon: 'twin',   hp: 0.90, spd: 1.08, dmg: 0.06, pick: 0.00, regen: 0.0, killHeal: 2, unlock: { kills: 500 }, desc: '移速 +8% · 伤害 +6% · 每次击杀回 2 血 · 初始武器 双刀（扔出回旋）',
       pal: { H: '#6e1f2e', h: '#4a121e', C: '#ff5f7a', c: '#c93350' } },
-    hunter:   { id: 'hunter',   name: '弓箭手', charName: '蜜杏', weapon: 'missile', hp: 1.00, spd: 1.00, dmg: 0.00, pick: 0.40, regen: 0.0, killHeal: 0, unlock: { cost: 1200 }, desc: '拾取范围 +40% · 初始武器 追踪弹',
+    hunter:   { id: 'hunter',   name: '弓箭手', charName: '蜜杏', weapon: 'missile', hp: 1.00, spd: 1.00, dmg: 0.00, pick: 0.40, regen: 0.0, killHeal: 0, unlock: { cost: 1200 }, desc: '拾取范围 +40% · 初始武器 追踪箭',
       pal: { H: '#6e5715', h: '#4e3d0d', C: '#ffce5c', c: '#c99a2e' } },
   }
   var CLASS_ORDER = ['ranger', 'mage', 'guardian', 'assassin', 'hunter']
@@ -1378,7 +1378,9 @@
       }
       var tx = target.x
       var ty = target.y
-      s.effects.push({ kind: 'bolt', x: tx, y: ty, r: st.radius, life: 0.28, max: 0.28 })
+      // 带上出发点（武器高度）：卡俄斯的雷击要画命运红线从法杖连到落点，
+      // 落点随机但红线把「是她打的」说清楚，不再像天上自己劈下来
+      s.effects.push({ kind: 'bolt', x: tx, y: ty, r: st.radius, life: 0.28, max: 0.28, fromX: s.player.x + (s.player.face || 1) * 18, fromY: s.player.y - 30 })
       damageInRadius(s, tx, ty, st.radius, st.dmg, 'bolt')
       s.camera.shake = Math.min(8, s.camera.shake + 1.4)
     }
@@ -1401,15 +1403,18 @@
     var p = s.player
     var mt = nearestEnemy(s, p.x, p.y, 1300)
     if (mt) noteAttack(s, Math.atan2(mt.y - p.y, mt.x - p.x), 'missile')
-    var mz2 = muzzle(p, mt ? Math.atan2(mt.y - p.y, mt.x - p.x) : (p.face < 0 ? Math.PI : 0))
+    var baseA = mt ? Math.atan2(mt.y - p.y, mt.x - p.x) : (p.face < 0 ? Math.PI : 0)
+    var mz2 = muzzle(p, baseA)
     for (var i = 0; i < st.count; i++) {
-      var a = s.rng() * TAU
+      // 箭从弓上朝目标射出（多箭小扇形散开），不再随机全向飞出再绕回来：
+      // 蜜杏拉弓朝怪物、箭却往身后飞，是攻击朝向不对的残因；追踪只做修正
+      var a = baseA + (i - (st.count - 1) / 2) * 0.16
       s.bullets.push({
         kind: 'missile',
         x: mz2.x,
         y: mz2.y,
-        vx: Math.cos(a) * st.speed * 0.5,
-        vy: Math.sin(a) * st.speed * 0.5,
+        vx: Math.cos(a) * st.speed * 0.72,
+        vy: Math.sin(a) * st.speed * 0.72,
         r: 6,
         dmg: st.dmg,
         pierce: 1,

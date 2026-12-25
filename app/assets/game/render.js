@@ -219,13 +219,27 @@
       var bl = bs[bi]
       if (bl.x < viewL || bl.x > viewR || bl.y < viewT || bl.y > viewB) continue
       if (bl.kind === 'missile') {
-        ctx.globalAlpha = 0.75
-        ctx.drawImage(this.glow.gold, bl.x - 22, bl.y - 22, 44, 44)
+        // 蜜杏追踪箭：蜂蜜金箭杆+奶油白箭头+杏色尾羽，箭头朝飞行方向；
+        // 旧版是金色光球，看不出是弓箭手的箭。光晕收小不抢本体
+        ctx.globalAlpha = 0.35
+        ctx.drawImage(this.glow.gold, bl.x - 16, bl.y - 16, 32, 32)
         ctx.globalAlpha = 1
-        ctx.fillStyle = '#ffd36e'
+        ctx.save()
+        ctx.translate(bl.x, bl.y)
+        ctx.rotate(Math.atan2(bl.vy, bl.vx))
+        ctx.strokeStyle = '#e8a83e'
+        ctx.lineWidth = 2.4
+        ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(8, 0); ctx.stroke()
+        ctx.fillStyle = '#fff6e0'
         ctx.beginPath()
-        ctx.arc(bl.x, bl.y, 5.2, 0, Math.PI * 2)
-        ctx.fill()
+        ctx.moveTo(15, 0); ctx.lineTo(6, -3.6); ctx.lineTo(8.5, 0); ctx.lineTo(6, 3.6)
+        ctx.closePath(); ctx.fill()
+        ctx.fillStyle = '#f5b971'
+        ctx.beginPath()
+        ctx.moveTo(-11, 0); ctx.lineTo(-16, -4.6); ctx.lineTo(-13.5, 0); ctx.lineTo(-16, 4.6)
+        ctx.closePath(); ctx.fill()
+        ctx.restore()
       } else if (bl.kind === 'moon') {
         // 月轮：旋转的银紫月牙刃 + 残影光晕，返程时更亮
         ctx.globalAlpha = bl.phase === 'back' ? 0.55 : 0.38
@@ -495,7 +509,9 @@
         var prog2 = 1 - k
         var dirS = f.dir || 1
         var sweepA = f.angle + dirS * (-f.arc / 2 + f.arc * Math.min(1, prog2 * 1.35))
-        var colS = f.melee === 'smite' ? '255,214,140' : '150,180,255'
+        // 星澜宝蓝连斩（与宝蓝裙/脚下蓝环同色）、晴音金色太阳盾击：
+        // 两名近战弧光一眼分得清，不再都是泛泛的浅蓝/金
+        var colS = f.melee === 'smite' ? '255,214,140' : '96,140,255'
         // 弧光中心跟随角色：挥砍持续 0.2s，边走边砍时角色已走出约 34px，
         // 旧版弧光钉在出手原地，像武器脱手在身后自己挥。中心按 0.8 比例
         // 跟上当前位置（留一点拖尾感），判定范围不变只改呈现
@@ -522,6 +538,34 @@
         ctx.beginPath()
         ctx.arc(slx, sly - 6, f.range * 0.94, sweepA - dirS * 0.4, sweepA)
         ctx.stroke()
+        if (f.melee === 'smite') {
+          // 晴音盾击天蓝外缘：金色太阳纹章外圈一线天蓝，与天蓝裙呼应
+          ctx.strokeStyle = 'rgba(96,165,250,' + (k * 0.5).toFixed(3) + ')'
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.arc(slx, sly - 6, f.range * 1.0, sweepA - dirS * 0.5, sweepA)
+          ctx.stroke()
+        } else if (f.third) {
+          // 星澜第三击星屑：淡金内弧 + 沿刃口三颗小四角星，克制不抢本体
+          ctx.strokeStyle = 'rgba(255,224,150,' + (k * 0.55).toFixed(3) + ')'
+          ctx.lineWidth = 2.4
+          ctx.beginPath()
+          ctx.arc(slx, sly - 6, f.range * 0.8, sweepA - dirS * 0.6, sweepA)
+          ctx.stroke()
+          ctx.fillStyle = 'rgba(255,236,180,' + (k * 0.9).toFixed(3) + ')'
+          for (var si = 0; si < 3; si++) {
+            var sa = sweepA - dirS * (0.12 + si * 0.22)
+            var sx2 = slx + Math.cos(sa) * f.range * 0.94
+            var sy2 = sly - 6 + Math.sin(sa) * f.range * 0.94
+            var sr2 = 4.5 - si * 0.9
+            ctx.beginPath()
+            ctx.moveTo(sx2, sy2 - sr2); ctx.lineTo(sx2 + sr2 * 0.28, sy2 - sr2 * 0.28)
+            ctx.lineTo(sx2 + sr2, sy2); ctx.lineTo(sx2 + sr2 * 0.28, sy2 + sr2 * 0.28)
+            ctx.lineTo(sx2, sy2 + sr2); ctx.lineTo(sx2 - sr2 * 0.28, sy2 + sr2 * 0.28)
+            ctx.lineTo(sx2 - sr2, sy2); ctx.lineTo(sx2 - sr2 * 0.28, sy2 - sr2 * 0.28)
+            ctx.closePath(); ctx.fill()
+          }
+        }
         ctx.restore()
       } else if (f.kind === 'shock') {
         // 圣光盾击震荡环：贴地扩散
@@ -534,7 +578,21 @@
         ctx.stroke()
         ctx.restore()
       } else if (f.kind === 'bolt') {
-        ctx.strokeStyle = 'rgba(180,220,255,' + k + ')'
+        // 卡俄斯（黑白红）专属：绯红雷光 + 命运红线从法杖连到落点，
+        // 与红瞳/红水晶杖/脚下红环同色；其她职业拿雷击仍是蓝白闪电
+        var chaosBolt = s.job === 'mage'
+        if (chaosBolt && f.fromX !== undefined) {
+          var thx = (f.fromX + f.x) / 2, thy = (f.fromY + f.y) / 2 + 26 // 红线微微下垂，不绷成激光
+          ctx.strokeStyle = 'rgba(225,29,72,' + (k * 0.55).toFixed(3) + ')'
+          ctx.lineWidth = 1.4
+          ctx.beginPath()
+          ctx.moveTo(f.fromX, f.fromY)
+          ctx.quadraticCurveTo(thx, thy, f.x, f.y - 8)
+          ctx.stroke()
+          ctx.fillStyle = 'rgba(255,90,120,' + (k * 0.8).toFixed(3) + ')'
+          ctx.beginPath(); ctx.arc(f.x, f.y - 8, 2.2, 0, Math.PI * 2); ctx.fill()
+        }
+        ctx.strokeStyle = chaosBolt ? 'rgba(255,120,145,' + k + ')' : 'rgba(180,220,255,' + k + ')'
         ctx.lineWidth = 3
         ctx.beginPath()
         ctx.moveTo(f.x, f.y - 260)
@@ -542,7 +600,16 @@
         ctx.lineTo(f.x - 6, f.y - 60)
         ctx.lineTo(f.x, f.y)
         ctx.stroke()
-        ctx.fillStyle = 'rgba(160,210,255,' + (k * 0.35) + ')'
+        // 白芯细线：雷光中心发白、边缘带色，克制不过曝
+        ctx.strokeStyle = 'rgba(255,255,255,' + (k * 0.65).toFixed(3) + ')'
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.moveTo(f.x, f.y - 260)
+        ctx.lineTo(f.x + 6, f.y - 120)
+        ctx.lineTo(f.x - 6, f.y - 60)
+        ctx.lineTo(f.x, f.y)
+        ctx.stroke()
+        ctx.fillStyle = chaosBolt ? 'rgba(225,29,72,' + (k * 0.30) + ')' : 'rgba(160,210,255,' + (k * 0.35) + ')'
         ctx.beginPath()
         ctx.arc(f.x, f.y, f.r * (1.1 - k * 0.3), 0, Math.PI * 2)
         ctx.fill()
