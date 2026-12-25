@@ -793,5 +793,44 @@ console.log('--- 18) 忍者双刀 + 伤害飘字合并 ---')
   check(renderSrc.indexOf('晴音盾击天蓝外缘') >= 0, 'render 晴音金色盾击天蓝外缘')
 })()
 
+;(function () {
+  console.log('\n[25] 副武器身份色跟随角色')
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf('JOB_RGB') >= 0 && renderSrc.indexOf('灵光跟随角色身份色') >= 0,
+    'render 灵光光环跟随角色身份色')
+  check(renderSrc.indexOf('冲击波跟随角色身份色') >= 0 && renderSrc.indexOf('JOB_GLOW') >= 0,
+    'render 冲击波/旋刃光晕跟随角色身份色')
+  check(renderSrc.indexOf('飞刀：银白刃+角色身份色刃纹') >= 0,
+    'render 飞刀银白刃+身份色刃纹')
+  check(renderSrc.indexOf('160,255,205') < 0 && renderSrc.indexOf('150,255,200') < 0 &&
+    renderSrc.indexOf('190,255,220') < 0,
+    'render 副武器不再通用薄荷绿')
+})()
+
+;(function () {
+  console.log('\n[26] 连锁/死光/箭雨身份色+箭雨箭矢')
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf('连锁闪电：沿路径折线，身份色外弧+白芯') >= 0 &&
+    renderSrc.indexOf('140,230,255') < 0, 'render 连锁闪电身份色+白芯（不再恒冰蓝）')
+  check(renderSrc.indexOf('死光身份色渐变') >= 0 &&
+    renderSrc.indexOf('255,120,160') < 0, 'render 死光身份色渐变（不再恒粉）')
+  check(renderSrc.indexOf('箭雨：身份色警示圈+斜落箭矢') >= 0 &&
+    renderSrc.indexOf('255,230,150') < 0, 'render 箭雨身份色+斜落箭矢（不再恒金光圈）')
+})()
+
+;(function () {
+  console.log('\n[27] 夜樱走路帧双刃一致')
+  var fs = require('fs')
+  var src = fs.readFileSync(__dirname + '/../app/assets/game/characters/assassin.js', 'utf8')
+  check(src.indexOf('走路帧1-3右手短刃补全') >= 0, 'assassin 图集 v56（走路四帧右手短刃完整，不再残桩闪现）')
+  var uris = src.match(/data:image\/png;base64,([A-Za-z0-9+/=]+)/g) || []
+  check(uris.length === 2, 'assassin 立绘+图集两张内嵌图（n=' + uris.length + '）')
+  var sheet = Buffer.from(uris[1].split(',')[1], 'base64')
+  check(sheet.readUInt32BE(16) === 2592 && sheet.readUInt32BE(20) === 583,
+    'assassin 图集 2592x583（六帧 432x583）')
+})()
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

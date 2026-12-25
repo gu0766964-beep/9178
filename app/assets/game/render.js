@@ -2,6 +2,12 @@
 ;(function (root) {
   'use strict'
 
+  // 五人身份色（与脚下光圈/职业卡一致）：副武器特效跟随角色配色，
+  // 不再五人通用薄荷绿——绿色与宝蓝/黑白红/天蓝/樱粉/奶油杏全撞
+  var JOB_RGB = { ranger: '59,110,246', mage: '225,29,72', guardian: '96,165,250', assassin: '244,114,182', hunter: '245,197,66' }
+  var JOB_GLOW = { ranger: 'cyan', mage: 'red', guardian: 'cyan', assassin: 'pink', hunter: 'gold' }
+  function jobRgb(s) { return JOB_RGB[s.job] || JOB_RGB.ranger }
+
   function makeGlow(color, size) {
     var c = document.createElement('canvas')
     c.width = c.height = size
@@ -102,14 +108,15 @@
       var st = root.MowSim.WEAPONS.aura.stat(aura.level)
       var pulse = 0.5 + 0.5 * Math.sin(time * 3)
       var grd = ctx.createRadialGradient(s.player.x, s.player.y, st.radius * 0.2, s.player.x, s.player.y, st.radius)
-      grd.addColorStop(0, 'rgba(120,245,160,0.16)')
-      grd.addColorStop(0.75, 'rgba(90,220,180,0.07)')
-      grd.addColorStop(1, 'rgba(90,220,180,0)')
+      var auraRgb = jobRgb(s) // 灵光跟随角色身份色（星澜宝蓝/卡俄斯绯红/晴音天蓝/夜樱樱粉/蜜杏蜂蜜金）
+      grd.addColorStop(0, 'rgba(' + auraRgb + ',0.16)')
+      grd.addColorStop(0.75, 'rgba(' + auraRgb + ',0.07)')
+      grd.addColorStop(1, 'rgba(' + auraRgb + ',0)')
       ctx.fillStyle = grd
       ctx.beginPath()
       ctx.arc(s.player.x, s.player.y, st.radius, 0, Math.PI * 2)
       ctx.fill()
-      ctx.strokeStyle = 'rgba(140,255,190,' + (0.10 + pulse * 0.10) + ')'
+      ctx.strokeStyle = 'rgba(' + auraRgb + ',' + (0.10 + pulse * 0.10) + ')'
       ctx.lineWidth = 1.2
       ctx.stroke()
     }
@@ -198,7 +205,7 @@
         ctx.save()
         ctx.translate(bx, by)
         ctx.rotate(ang + Math.PI / 2 + time * 6)
-        ctx.fillStyle = 'rgba(160,255,205,0.95)'
+        ctx.fillStyle = 'rgba(244,246,255,0.95)' // 旋刃银白刃身，身份色走光晕与刃纹
         ctx.beginPath()
         ctx.moveTo(0, -11)
         ctx.lineTo(5, 6)
@@ -206,9 +213,13 @@
         ctx.lineTo(-5, 6)
         ctx.closePath()
         ctx.fill()
+        ctx.fillStyle = 'rgba(' + jobRgb(s) + ',0.9)'
+        ctx.beginPath()
+        ctx.moveTo(0, -7); ctx.lineTo(1.8, 3); ctx.lineTo(-1.8, 3)
+        ctx.closePath(); ctx.fill()
         ctx.restore()
         ctx.globalAlpha = 0.18
-        ctx.drawImage(this.glow.green, bx - 20, by - 20, 40, 40)
+        ctx.drawImage(this.glow[JOB_GLOW[s.job] || 'cyan'], bx - 20, by - 20, 40, 40)
         ctx.globalAlpha = 1
       }
     }
@@ -330,7 +341,8 @@
         ctx.save()
         ctx.translate(bl.x, bl.y)
         ctx.rotate(bl.angle || 0)
-        ctx.fillStyle = 'rgba(190,255,220,0.95)'
+        // 飞刀：银白刃+角色身份色刃纹（旧版薄荷绿与五人配色全撞）
+        ctx.fillStyle = 'rgba(244,246,255,0.95)'
         ctx.beginPath()
         ctx.moveTo(11, 0)
         ctx.lineTo(-5, 4)
@@ -338,6 +350,9 @@
         ctx.lineTo(-5, -4)
         ctx.closePath()
         ctx.fill()
+        ctx.strokeStyle = 'rgba(' + jobRgb(s) + ',0.9)'
+        ctx.lineWidth = 1.4
+        ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-3, 0); ctx.stroke()
         ctx.restore()
       }
     }
@@ -430,7 +445,7 @@
       var f = fx[fi]
       var k = Math.max(0, f.life / f.max)
       if (f.kind === 'nova') {
-        ctx.strokeStyle = 'rgba(150,255,200,' + (k * 0.85) + ')'
+        ctx.strokeStyle = 'rgba(' + jobRgb(s) + ',' + (k * 0.85) + ')' // 冲击波跟随角色身份色
         ctx.lineWidth = 6 * k + 1
         ctx.beginPath()
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2)
@@ -442,9 +457,11 @@
         ctx.arc(f.x, f.y, br, 0, Math.PI * 2)
         ctx.fill()
       } else if (f.kind === 'chain') {
-        // 连锁闪电：沿路径折线
+        // 连锁闪电：沿路径折线，身份色外弧+白芯（旧版恒冰蓝，
+        // 卡俄斯绯红/夜樱樱粉/蜜杏蜂蜜金拿了都像晴音的电）
         var segs = f.segs || []
-        ctx.strokeStyle = 'rgba(140,230,255,' + k + ')'
+        var chainRgb = jobRgb(s)
+        ctx.strokeStyle = 'rgba(' + chainRgb + ',' + k + ')'
         ctx.lineWidth = 3.4
         ctx.beginPath()
         for (var si = 0; si < segs.length; si++) {
@@ -460,27 +477,66 @@
           }
         }
         ctx.stroke()
+        ctx.strokeStyle = 'rgba(255,255,255,' + (k * 0.65).toFixed(3) + ')'
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        for (var s3 = 0; s3 < segs.length; s3++) {
+          var cx3 = segs[s3].x, cy3 = segs[s3].y
+          if (s3 === 0) ctx.moveTo(cx3, cy3)
+          else {
+            var qx = segs[s3 - 1].x, qy = segs[s3 - 1].y
+            ctx.lineTo((qx + cx3) / 2 + (cx3 - qx) * 0.18 * Math.sin(s3 * 13 + f.max * 60),
+              (qy + cy3) / 2 + (cy3 - qy) * 0.18 * Math.cos(s3 * 17 + f.max * 70))
+            ctx.lineTo(cx3, cy3)
+          }
+        }
+        ctx.stroke()
         for (var s2 = 0; s2 < segs.length; s2++) {
-          ctx.fillStyle = 'rgba(200,245,255,' + k + ')'
+          ctx.fillStyle = 'rgba(' + chainRgb + ',' + k + ')'
           ctx.beginPath()
           ctx.arc(segs[s2].x, segs[s2].y, 4, 0, Math.PI * 2)
           ctx.fill()
         }
       } else if (f.kind === 'rain') {
-        // 箭雨落点：蓄势时画收缩的警示圈，落下后扩散一闪
+        // 箭雨：身份色警示圈+斜落箭矢（旧版恒金且只有光圈，
+        // 看不见箭落下，像地面自己闪一下）
         var rr = f.r || 90
+        var rainRgb = jobRgb(s)
         if (!f.done) {
           var progR = 1 - Math.max(0, f.delay) / 0.55
-          ctx.strokeStyle = 'rgba(255,230,150,' + (0.5 + 0.4 * progR) + ')'
+          ctx.strokeStyle = 'rgba(' + rainRgb + ',' + (0.5 + 0.4 * progR) + ')'
           ctx.lineWidth = 2.5
           ctx.beginPath()
           ctx.arc(f.x, f.y, rr * (1 - 0.55 * progR), 0, Math.PI * 2)
           ctx.stroke()
         } else {
-          ctx.fillStyle = 'rgba(255,230,150,' + (k * 0.55) + ')'
+          ctx.fillStyle = 'rgba(' + rainRgb + ',' + (k * 0.4) + ')'
           ctx.beginPath()
           ctx.arc(f.x, f.y, rr * (1 - k), 0, Math.PI * 2)
           ctx.fill()
+        }
+        // 箭矢：蓄势末段自上方斜落、命中瞬间钉在落点附近淡出；
+        // 位置由落点坐标确定性散布（不逐帧随机抖动），细杆不遮本体
+        var fall = f.done ? 1 : Math.max(0, (progR - 0.55) / 0.45)
+        if (fall > 0) {
+          var rainA = f.done ? k : Math.min(1, fall * 1.6)
+          ctx.lineCap = 'round'
+          for (var ra = 0; ra < 7; ra++) {
+            var seed = Math.sin(f.x * 12.9898 + f.y * 78.233 + ra * 37.719) * 43758.5453
+            var frac = seed - Math.floor(seed)
+            var seed2 = Math.sin(f.x * 26.651 + f.y * 11.135 + ra * 17.317) * 28001.8384
+            var frac2 = seed2 - Math.floor(seed2)
+            var tx2 = f.x + (frac - 0.5) * rr * 1.5
+            var ty2 = f.y + (frac2 - 0.5) * rr * 0.9
+            var drop = (1 - fall) * 150
+            var hx = tx2 + drop * 0.35, hy = ty2 - drop
+            ctx.strokeStyle = 'rgba(255,246,224,' + (rainA * 0.9).toFixed(3) + ')'
+            ctx.lineWidth = 2
+            ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + 9, hy - 26); ctx.stroke()
+            ctx.strokeStyle = 'rgba(' + rainRgb + ',' + (rainA * 0.9).toFixed(3) + ')'
+            ctx.lineWidth = 2.6
+            ctx.beginPath(); ctx.moveTo(hx + 9, hy - 26); ctx.lineTo(hx + 13, hy - 33); ctx.stroke()
+          }
         }
       } else if (f.kind === 'laser') {
         // 死光：自玩家发出的旋转渐变光束
@@ -489,8 +545,9 @@
         var ex = f.x + Math.cos(la) * f.len
         var ey = f.y + Math.sin(la) * f.len
         var g = ctx.createLinearGradient(f.x, f.y, ex, ey)
-        g.addColorStop(0, 'rgba(255,120,160,' + (0.15 + 0.55 * Math.sin(k * Math.PI)) + ')')
-        g.addColorStop(1, 'rgba(255,220,230,0)')
+        // 死光身份色渐变（旧版恒粉，五人拿了都像夜樱的），白芯保留
+        g.addColorStop(0, 'rgba(' + jobRgb(s) + ',' + (0.15 + 0.55 * Math.sin(k * Math.PI)) + ')')
+        g.addColorStop(1, 'rgba(' + jobRgb(s) + ',0)')
         ctx.strokeStyle = g
         ctx.lineWidth = f.width
         ctx.lineCap = 'round'
