@@ -1421,9 +1421,9 @@
       stocking: '#ffffff', shoe: '#1e3a8a', hairStyle: 'long', weapon: 'knife'
     },
     mage: {
-      hair: '#e8ecf5', hairDark: '#b9c2dc', hairLight: '#ffffff', eye: '#38a8e8',
-      outfit: '#fff8ee', outfitDark: '#a78bfa', trim: '#e9e2ff', accent: '#c4b5fd',
-      stocking: '#ffffff', shoe: '#a78bfa', hairStyle: 'long', weapon: 'wand'
+      hair: '#eef1fa', hairDark: '#a8b4e0', hairLight: '#ffffff', eye: '#2f9be8',
+      outfit: '#6d28d9', outfitDark: '#4c1d95', trim: '#ffffff', accent: '#d4a017',
+      stocking: '#ffffff', shoe: '#5b21b6', hairStyle: 'long', weapon: 'wand'
     },
     guardian: {
       hair: '#6fc3ff', hairDark: '#2f7fc9', hairLight: '#c9ecff', eye: '#1677c9',
@@ -1940,7 +1940,7 @@
   // （保留一点蹲身前冲的自然感，不补满到僵硬等高），以脚底为锚放大不脱离光圈。
   var FRAME_SCALE = {
     ranger:   { 4: 1.05 },
-    mage:     { 4: 1.10, 5: 1.30 },
+    mage:     { 4: 1.08, 5: 1.06 },  // v44 新图集量化：蓄力/前刺面积开方比走路帧 0.92/0.95
     guardian: { 4: 1.12, 5: 1.16 },
     assassin: { 4: 1.05, 5: 1.12 },
     hunter:   { 4: 1.06, 5: 1.04 },
