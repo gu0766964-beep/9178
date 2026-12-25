@@ -267,6 +267,30 @@
         ctx.ellipse(2, -1.5, 6, 2.2, -0.25, 0, Math.PI * 2)
         ctx.fill()
         ctx.restore()
+      } else if (bl.kind === 'twin') {
+        // 双刀：银白短刃+樱粉刃纹，飞行中高速旋转，返程更亮
+        ctx.globalAlpha = bl.phase === 'back' ? 0.5 : 0.34
+        ctx.drawImage(this.glow.pink || this.glow.gold, bl.x - 20, bl.y - 20, 40, 40)
+        ctx.globalAlpha = 1
+        ctx.save()
+        ctx.translate(bl.x, bl.y)
+        ctx.rotate(bl.angle || 0)
+        ctx.fillStyle = '#f4f6ff'
+        ctx.beginPath()
+        ctx.moveTo(15, 0)
+        ctx.quadraticCurveTo(4, -5.5, -8, -3)
+        ctx.lineTo(-12, 0)
+        ctx.lineTo(-8, 3)
+        ctx.quadraticCurveTo(4, 5.5, 15, 0)
+        ctx.closePath()
+        ctx.fill()
+        ctx.fillStyle = '#f472b6'
+        ctx.beginPath()
+        ctx.ellipse(1, 0, 6.5, 1.7, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#2b2135'
+        ctx.fillRect(-14.5, -1.6, 4.5, 3.2)
+        ctx.restore()
       } else if (bl.kind === 'shard') {
         // 碎冰：半透明菱形冰晶，尾迹更细长
         ctx.save()
@@ -1397,9 +1421,9 @@
       stocking: '#ffffff', shoe: '#1e3a8a', hairStyle: 'long', weapon: 'knife'
     },
     mage: {
-      hair: '#2b3a9e', hairDark: '#1a2466', hairLight: '#7c8cf5', eye: '#2563eb',
-      outfit: '#1e2a6e', outfitDark: '#141c4d', trim: '#fff6e8', accent: '#d4af37',
-      stocking: '#ffffff', shoe: '#1e2a6e', hairStyle: 'long', weapon: 'wand'
+      hair: '#e8ecf5', hairDark: '#b9c2dc', hairLight: '#ffffff', eye: '#38a8e8',
+      outfit: '#fff8ee', outfitDark: '#a78bfa', trim: '#e9e2ff', accent: '#c4b5fd',
+      stocking: '#ffffff', shoe: '#a78bfa', hairStyle: 'long', weapon: 'wand'
     },
     guardian: {
       hair: '#6fc3ff', hairDark: '#2f7fc9', hairLight: '#c9ecff', eye: '#1677c9',
@@ -1916,7 +1940,7 @@
   // （保留一点蹲身前冲的自然感，不补满到僵硬等高），以脚底为锚放大不脱离光圈。
   var FRAME_SCALE = {
     ranger:   { 4: 1.05 },
-    mage:     { 4: 1.13, 5: 1.14 },
+    mage:     { 4: 1.10, 5: 1.30 },
     guardian: { 4: 1.12, 5: 1.16 },
     assassin: { 4: 1.05, 5: 1.12 },
     hunter:   { 4: 1.06, 5: 1.04 },

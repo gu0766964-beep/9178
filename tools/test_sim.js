@@ -579,5 +579,93 @@ console.log('--- 17) 摇杆朝向：八方向 x 五角色 ---')
 })()
 
 
+
+console.log('--- 18) 忍者双刀 + 伤害飘字合并 ---')
+;(function () {
+  function dummy(id, x, y) {
+    return { id: id, type: 'slime', x: x, y: y, hp: 100000, maxHp: 100000, r: 14,
+      speed: 0, dmg: 0, xp: 1, tier: 'normal', color: '#f26d6d', dark: '#8c2f3c',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: false,
+      kind: null, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 0, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+  }
+  // 初始武器是双刀，不是旋刃/飞刀
+  var s = Sim.create({ seed: 201, view: { w: 420, h: 820 }, job: 'assassin' })
+  check(!!s.weapons.twin && !s.weapons.orbit && !s.weapons.knife, '忍者初始武器为双刀')
+  check(Sim.CLASSES.assassin.weapon === 'twin' && Sim.WEAPONS.twin.name === '双刀', '职业表初始武器双刀')
+  // 出手同时扔出两把，朝目标、回旋返回
+  s.waveActive = true; s.spawnQueue = []
+  var e1 = dummy(980001, 220, 0); s.enemies.push(e1)
+  s.weapons.twin.timer = 0
+  Sim.step(s, 1/60, { x: 0, y: 0 })
+  var twins = s.bullets.filter(function (b) { return b.kind === 'twin' })
+  check(twins.length === 2, '双刀一次扔出两把（n=' + twins.length + '）')
+  check(twins.every(function (b) { return b.vx > 0 && b.boomerang }), '双刀朝目标飞出且带回旋')
+  check(s.player.attackKind === 'twin' && Math.abs(s.player.attackAim) < 0.01, '双刀攻击姿势朝向目标')
+  var sawBack = false
+  for (var i = 0; i < 90; i++) {
+    s.paused = false; s.pending = 0
+    if (s.weapons.twin) s.weapons.twin.timer = 999
+    Sim.step(s, 1/60, { x: 0, y: 0 })
+    if (s.bullets.some(function (b) { return b.kind === 'twin' && b.phase === 'back' })) sawBack = true
+  }
+  check(sawBack, '双刀飞出后回旋返回')
+  check(e1.hp < e1.maxHp, '双刀命中造成伤害')
+  // Lv.5 双对齐飞 4 把
+  var s5 = Sim.create({ seed: 202, view: { w: 420, h: 820 }, job: 'assassin' })
+  s5.waveActive = true; s5.spawnQueue = []; s5.enemies.push(dummy(980002, 220, 0))
+  s5.weapons.twin.level = 5; s5.weapons.twin.timer = 0
+  Sim.step(s5, 1/60, { x: 0, y: 0 })
+  check(s5.bullets.filter(function (b) { return b.kind === 'twin' }).length === 4, '双刀 Lv.5 双对齐飞 4 把')
+  // 升级池：双刀只进忍者池，其他职业不出现
+  ;['mage', 'hunter', 'ranger', 'guardian'].forEach(function (job) {
+    var sj = Sim.create({ seed: 203, view: { w: 420, h: 820 }, job: job })
+    var has = false
+    for (var t = 0; t < 40 && !has; t++) {
+      sj.choiceList = null
+      has = Sim.getChoices(sj).some(function (c) { return c.key === 'twin' })
+    }
+    check(!has, job + ' 升级池不出现双刀')
+  })
+  // 旧存档迁移：忍者旋刃 Lv.4 -> 双刀 Lv.4，旋刃移除；法师旋刃保留
+  var old = Sim.create({ seed: 204, view: { w: 420, h: 820 }, job: 'assassin' })
+  delete old.weapons.twin; old.weapons.orbit = { level: 4, timer: 0 }; old.weaponOrder = ['orbit']
+  var rest = Sim.restore(JSON.parse(JSON.stringify(Sim.serialize(old))), { seed: 5 })
+  check(rest.weapons.twin && rest.weapons.twin.level === 4 && !rest.weapons.orbit, '旧存档忍者旋刃迁移为同级双刀')
+  var oldM = Sim.create({ seed: 205, view: { w: 420, h: 820 }, job: 'mage' })
+  oldM.weapons.orbit = { level: 3, timer: 0 }; oldM.weaponOrder.push('orbit')
+  var restM = Sim.restore(JSON.parse(JSON.stringify(Sim.serialize(oldM))), { seed: 5 })
+  check(restM.weapons.orbit && restM.weapons.orbit.level === 3 && !restM.weapons.twin, '法师旧存档旋刃保留不迁移')
+  // 飘字合并：普通连击同敌人合并总数，暴击单独
+  var sf = Sim.create({ seed: 206, view: { w: 420, h: 820 }, job: 'assassin' })
+  sf.waveActive = true; sf.spawnQueue = []
+  var ef = dummy(980003, 100, 0); sf.enemies.push(ef)
+  sf.passives.crit = 0
+  Sim.damageEnemy(sf, ef, 10, 0, 0, 'sword')
+  Sim.damageEnemy(sf, ef, 15, 0, 0, 'sword')
+  Sim.damageEnemy(sf, ef, 5, 0, 0, 'twin')
+  var mergedTexts = sf.texts.filter(function (t) { return t.mergeId === ef.id })
+  check(mergedTexts.length === 1 && sf.texts.length === 1, '普通连击合并为一个飘字（n=' + sf.texts.length + '）')
+  var expect = Math.round(30 * sf.player.dmgMul)
+  check(mergedTexts[0] && Math.abs(mergedTexts[0].value - expect) <= 1,
+    '合并飘字为连击总数（value=' + (mergedTexts[0] && mergedTexts[0].value) + ' expect~' + expect + '）')
+  sf.passives.crit = 20 // 必暴击
+  Sim.damageEnemy(sf, ef, 10, 0, 0, 'sword')
+  var critTexts = sf.texts.filter(function (t) { return t.size === 19 && !t.mergeId })
+  check(critTexts.length === 1 && sf.texts.length === 2, '暴击飘字单独显示不合并')
+  // 不同敌人不互相合并
+  var sf2 = Sim.create({ seed: 207, view: { w: 420, h: 820 }, job: 'ranger' })
+  var ea = dummy(980004, 100, 0), eb = dummy(980005, -100, 0)
+  sf2.enemies.push(ea); sf2.enemies.push(eb); sf2.passives.crit = 0
+  Sim.damageEnemy(sf2, ea, 10, 0, 0, 'sword')
+  Sim.damageEnemy(sf2, eb, 10, 0, 0, 'sword')
+  check(sf2.texts.length === 2, '不同敌人飘字不合并')
+  // render 有双刀弹道绘制
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf("bl.kind === 'twin'") >= 0, 'render 绘制双刀弹道')
+})()
+
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

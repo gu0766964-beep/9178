@@ -53,6 +53,29 @@
         return '伤害 ' + Math.round(d.dmg) + ' · 冷却 ' + d.cd.toFixed(2) + 's · 弹数 ' + d.count
       },
     },
+    twin: {
+      key: 'twin',
+      name: '双刀',
+      tag: '双刃',
+      desc: '向目标同时扔出两把短刃，飞出后回旋返回，往返各切割一次',
+      manual: true,   // 忍者主武器：手动模式需按攻击键（与飞刀/近战一致）
+      max: 8,
+      stat: function (l) {
+        return {
+          dmg: 13 + 3.8 * (l - 1),
+          cd: Math.max(0.34, 0.62 - 0.035 * (l - 1)),
+          pairs: 1 + Math.floor(l / 5), // Lv.5 起双对齐飞（4 把）
+          pierce: 2,
+          speed: 700,
+          spread: 0.06,
+          outTime: 0.44 + 0.015 * Math.min(l, 8),
+        }
+      },
+      line: function (l) {
+        var d = this.stat(l)
+        return '伤害 ' + Math.round(d.dmg) + '（往返各一次）· 短刃 ' + d.pairs * 2 + ' 把 · 冷却 ' + d.cd.toFixed(2) + 's'
+      },
+    },
     orbit: {
       key: 'orbit',
       name: '旋刃',
@@ -324,18 +347,20 @@
   }
 
   // 弹幕/投射物武器：近战职业（剑士/圣骑士）不再获得，避免又打回弹幕
-  var PROJECTILE = { knife: 1, missile: 1, shard: 1, moon: 1, petal: 1 }
+  var PROJECTILE = { knife: 1, twin: 1, missile: 1, shard: 1, moon: 1, petal: 1 }
   function isMeleeJob(s) { return s.job === 'ranger' || s.job === 'guardian' }
   function weaponAllowed(s, k) {
     if (isMeleeJob(s)) return !PROJECTILE[k]
-    return k !== 'sword' && k !== 'smite'
+    if (k === 'sword' || k === 'smite') return false
+    if (k === 'twin') return s.job === 'assassin' // 双刀是忍者专属初始武器，不进其他职业升级池
+    return true
   }
   // 每职业步幅（px/完整步态周期）：走路帧相位按实际移动距离推进，防滑步；五人步频各异。
   // v23 步幅整体放大 1.4 倍：旧值全速约 6.4 步/秒，步子碎得像小跑抖动；
   // 新值约 4.6 步/秒，与 Chibi 腿长和帧内腿部摆幅匹配，步伐沉稳不滑步
   var STRIDE = { ranger: 84, mage: 98, guardian: 95, assassin: 76, hunter: 90 }
 
-  var WEAPON_ORDER = ['knife', 'orbit', 'bolt', 'aura', 'missile', 'nova', 'shard', 'chain', 'rain', 'laser', 'moon', 'petal', 'sword', 'smite']
+  var WEAPON_ORDER = ['knife', 'twin', 'orbit', 'bolt', 'aura', 'missile', 'nova', 'shard', 'chain', 'rain', 'laser', 'moon', 'petal', 'sword', 'smite']
 
   /* ------------------------------------------------------------------ *
    * 被动表
@@ -436,7 +461,7 @@
       pal: { H: '#3b1d6e', h: '#2a1249', C: '#a07bff', c: '#6a43c9' } },
     guardian: { id: 'guardian', name: '圣骑士', weapon: 'smite',   hp: 1.40, spd: 0.92, dmg: 0.00, pick: 0.00, regen: 0.7, killHeal: 0, unlock: { cost: 600 }, desc: '血量 +40% · 移速 −8% · 每秒回 0.7 血 · 初始武器 圣光盾击（近战震退）',
       pal: { H: '#173e5e', h: '#0f2c45', C: '#59b8ff', c: '#2a7ec4' } },
-    assassin: { id: 'assassin', name: '忍者', weapon: 'orbit',   hp: 0.90, spd: 1.08, dmg: 0.06, pick: 0.00, regen: 0.0, killHeal: 2, unlock: { kills: 500 }, desc: '移速 +8% · 伤害 +6% · 每次击杀回 2 血 · 初始武器 旋刃',
+    assassin: { id: 'assassin', name: '忍者', weapon: 'twin',   hp: 0.90, spd: 1.08, dmg: 0.06, pick: 0.00, regen: 0.0, killHeal: 2, unlock: { kills: 500 }, desc: '移速 +8% · 伤害 +6% · 每次击杀回 2 血 · 初始武器 双刀（扔出回旋）',
       pal: { H: '#6e1f2e', h: '#4a121e', C: '#ff5f7a', c: '#c93350' } },
     hunter:   { id: 'hunter',   name: '弓箭手', weapon: 'missile', hp: 1.00, spd: 1.00, dmg: 0.00, pick: 0.40, regen: 0.0, killHeal: 0, unlock: { cost: 1200 }, desc: '拾取范围 +40% · 初始武器 追踪弹',
       pal: { H: '#6e5715', h: '#4e3d0d', C: '#ffce5c', c: '#c99a2e' } },
@@ -855,8 +880,32 @@
     }
     s.stats.damage += dmg
     var meleeHit = kind === 'sword' || kind === 'smite'
-    if (kind !== 'aura' && (meleeHit || s.rng() < 0.5)) {
-      pushText(s, e.x + (s.rng() - 0.5) * 10, e.y - e.r - 4, Math.round(dmg), isCrit || kind === 'crit' ? '#ffd166' : kind === 'burn' ? '#ff9a3d' : kind === 'sword' ? '#cfe0ff' : kind === 'smite' ? '#ffe1a8' : '#ffffff', meleeHit ? 0.65 : 0.55, isCrit || kind === 'crit' ? 19 : meleeHit ? 15 : 13)
+    var critHit = isCrit || kind === 'crit'
+    if (critHit) {
+      // 暴击单独显示，不并入普通连击总数
+      pushText(s, e.x + (s.rng() - 0.5) * 10, e.y - e.r - 10, Math.round(dmg), '#ffd166', 0.65, 19)
+    } else if (kind !== 'aura') {
+      // 普通伤害飘字合并：同一敌人 0.45s 内的连击并入同一个不断更新的总数，
+      // 不再一串数字互相打架；合并窗随每次命中刷新，停手后自然飘走淡出。
+      // 已有合并飘字时每次命中都并入（不受 50% 显示抽样影响，总数不漏）；
+      // 治疗/玩家受击等非敌人伤害飘字走 pushText 原路径，仍单独显示。
+      var merged = null
+      for (var ti = s.texts.length - 1; ti >= 0; ti--) {
+        var tt = s.texts[ti]
+        if (tt.mergeId === e.id && tt.life > tt.max - 0.45) { merged = tt; break }
+      }
+      if (merged) {
+        merged.total = (merged.total || 0) + dmg
+        merged.value = Math.round(merged.total)
+        merged.x = e.x
+        merged.y = Math.min(merged.y, e.y - e.r - 4)
+        merged.life = merged.max // 刷新存活，合并窗重新计时
+        if (meleeHit) { merged.color = kind === 'sword' ? '#cfe0ff' : '#ffe1a8'; merged.size = 15 }
+      } else if (meleeHit || s.rng() < 0.5) {
+        pushText(s, e.x + (s.rng() - 0.5) * 10, e.y - e.r - 4, Math.round(dmg), kind === 'burn' ? '#ff9a3d' : kind === 'sword' ? '#cfe0ff' : kind === 'smite' ? '#ffe1a8' : '#ffffff', meleeHit ? 0.65 : 0.55, meleeHit ? 15 : 13)
+        var nt = s.texts[s.texts.length - 1]
+        if (nt) { nt.mergeId = e.id; nt.total = dmg }
+      }
     }
     if (e.hp <= 0) killEnemy(s, e)
   }
@@ -1134,9 +1183,9 @@
   // 副武器（灵光碎片/连锁/箭雨/月轮等自动技能）此前也会抢姿势：武器一多，
   // 攻击帧被轮流重启、朝向被不同目标来回翻，走路帧几乎露不出来，
   // 看起来像一直僵在攻击姿势滑行。副武器只负责打，不抢脸。
-  // 2=手动/近战（飞刀/连斩/盾击），1=职业主武器（法师雷击/弓箭手追踪弹），0=副武器不驱动
+  // 2=手动/主武器（飞刀/双刀/连斩/盾击），1=职业主武器（法师雷击/弓箭手追踪弹），0=副武器不驱动
   function attackPosePrio(s, kind) {
-    if (kind === 'sword' || kind === 'smite' || kind === 'knife') return 2
+    if (kind === 'sword' || kind === 'smite' || kind === 'knife' || kind === 'twin') return 2
     if (s.job === 'mage' && kind === 'bolt') return 1
     if (s.job === 'hunter' && kind === 'missile') return 1
     return 0
@@ -1261,6 +1310,45 @@
         hits: [],
         angle: a,
       })
+    }
+  }
+
+  // 忍者双刀：两把短刃以小夹角同时飞向目标，贯通后回旋返回手中，
+  // 往返各切割一次（复用 boomerang 弹道）；Lv.5 起双对齐飞。
+  function fireTwin(s) {
+    var w = s.weapons.twin
+    var st = WEAPONS.twin.stat(w.level)
+    var p = s.player
+    var target = nearestEnemy(s, p.x, p.y, 1300)
+    if (!target) return
+    var baseA = Math.atan2(target.y - p.y, target.x - p.x)
+    noteAttack(s, baseA, 'twin')
+    for (var pr = 0; pr < st.pairs; pr++) {
+      for (var side = -1; side <= 1; side += 2) {
+        var a = baseA + side * st.spread * (1 + pr * 0.9)
+        var mz = muzzle(p, a)
+        // 两把刃从左右手分别出发，读得出是双手各扔一把
+        var px = -Math.sin(baseA) * side * 6
+        var py = Math.cos(baseA) * side * 6
+        s.bullets.push({
+          kind: 'twin',
+          x: mz.x + px,
+          y: mz.y + py,
+          vx: Math.cos(a) * st.speed,
+          vy: Math.sin(a) * st.speed,
+          r: 8,
+          dmg: st.dmg,
+          pierce: st.pierce,
+          life: 1.6,
+          hits: [],
+          angle: a,
+          boomerang: true,
+          phase: 'out',
+          age: 0,
+          outTime: st.outTime,
+          speed: st.speed,
+        })
+      }
     }
   }
 
@@ -1504,6 +1592,16 @@
       if (shootKnife && w.timer <= 0) {
         w.timer = st.cd * p.cdMul
         fireKnife(s)
+      }
+    }
+    // 双刀（忍者主武器，手动模式需按攻击键）
+    if (s.weapons.twin) {
+      var wt = s.weapons.twin
+      var stt = WEAPONS.twin.stat(wt.level)
+      wt.timer -= dt
+      if (shootKnife && wt.timer <= 0) {
+        wt.timer = stt.cd * p.cdMul
+        fireTwin(s)
       }
     }
     // 雷击
@@ -2632,6 +2730,16 @@
       if (!s.weapons[starter]) s.weapons[starter] = { level: inheritLv, timer: 0.25 }
       s.weaponOrder = (s.weaponOrder || []).filter(function (k2) { return !!s.weapons[k2] })
       if (s.weaponOrder.indexOf(starter) < 0) s.weaponOrder.unshift(starter)
+      s.choiceList = null
+    }
+    // 旧存档迁移：忍者初始武器旋刃改为双刀，旧旋刃等级平移到双刀；
+    // 其他职业的旋刃（升级池获得）不受影响。
+    if (s.job === 'assassin' && s.weapons && !s.weapons.twin) {
+      var twinLv = s.weapons.orbit ? (s.weapons.orbit.level || 1) : 1
+      if (s.weapons.orbit) delete s.weapons.orbit
+      s.weapons.twin = { level: twinLv, timer: 0.25 }
+      s.weaponOrder = (s.weaponOrder || []).filter(function (k3) { return !!s.weapons[k3] })
+      if (s.weaponOrder.indexOf('twin') < 0) s.weaponOrder.unshift('twin')
       s.choiceList = null
     }
     s._needRefresh = true
