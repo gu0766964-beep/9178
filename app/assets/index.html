@@ -208,6 +208,11 @@
     background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09); color: inherit;
     font: inherit; cursor: pointer; }
   .jobAvatar { flex: none; width: 56px; height: 70px; object-fit: contain; }
+  /* 立绘宽高比不同，contain 下宽立绘（卡俄斯翅膀/晴音盾裙）本体矮约11%、脚底偏高；
+     按人放大到本体等高（58px）且脚底对齐，透明边距吸收溢出不裁切、不压文字 */
+  .jobAvatar.av-mage { transform: scale(1.15); } /* v50 E2大翼立绘更宽，放大到本体等高 */
+  .jobAvatar.av-guardian { transform: scale(1.12); }
+  .jobAvatar.av-assassin { transform: scale(1.03); }
   .jobText { flex: 1; min-width: 0; }
   .jobCard.on { border-color: var(--accent); background: rgba(124,245,158,0.08); }
   .jobCard.cant { opacity: 0.72; }

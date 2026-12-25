@@ -455,15 +455,15 @@
 
   /* 玩家职业：每个职业初始武器与属性修正不同；解锁方式 = 初始 / 闯关成就 / 首页金币购买 */
   var CLASSES = {
-    ranger:   { id: 'ranger',   name: '近战剑士', weapon: 'sword',   hp: 1.00, spd: 1.12, dmg: 0.00, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { cost: 0 }, desc: '移速 +12% · 初始武器 宝蓝连斩（近战挥砍）',
+    ranger:   { id: 'ranger',   name: '近战剑士', charName: '星澜', weapon: 'sword',   hp: 1.00, spd: 1.12, dmg: 0.00, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { cost: 0 }, desc: '移速 +12% · 初始武器 宝蓝连斩（近战挥砍）',
       pal: { H: '#3b6ef6', h: '#2748a8', C: '#7ea6ff', c: '#3b6ef6' } },
-    mage:     { id: 'mage',     name: '魔法师', weapon: 'bolt',    hp: 0.90, spd: 1.00, dmg: 0.12, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { wave: 10 }, desc: '伤害 +12% · 血量 −10% · 初始武器 雷击',
+    mage:     { id: 'mage',     name: '魔法师', charName: '卡俄斯', weapon: 'bolt',    hp: 0.90, spd: 1.00, dmg: 0.12, pick: 0.00, regen: 0.0, killHeal: 0, unlock: { wave: 10 }, desc: '伤害 +12% · 血量 −10% · 初始武器 雷击',
       pal: { H: '#3a0d16', h: '#20060c', C: '#ff4d6d', c: '#c9183a' } },  // v45 E版黑白红
-    guardian: { id: 'guardian', name: '圣骑士', weapon: 'smite',   hp: 1.40, spd: 0.92, dmg: 0.00, pick: 0.00, regen: 0.7, killHeal: 0, unlock: { cost: 600 }, desc: '血量 +40% · 移速 −8% · 每秒回 0.7 血 · 初始武器 圣光盾击（近战震退）',
+    guardian: { id: 'guardian', name: '圣骑士', charName: '晴音', weapon: 'smite',   hp: 1.40, spd: 0.92, dmg: 0.00, pick: 0.00, regen: 0.7, killHeal: 0, unlock: { cost: 600 }, desc: '血量 +40% · 移速 −8% · 每秒回 0.7 血 · 初始武器 圣光盾击（近战震退）',
       pal: { H: '#173e5e', h: '#0f2c45', C: '#59b8ff', c: '#2a7ec4' } },
-    assassin: { id: 'assassin', name: '忍者', weapon: 'twin',   hp: 0.90, spd: 1.08, dmg: 0.06, pick: 0.00, regen: 0.0, killHeal: 2, unlock: { kills: 500 }, desc: '移速 +8% · 伤害 +6% · 每次击杀回 2 血 · 初始武器 双刀（扔出回旋）',
+    assassin: { id: 'assassin', name: '忍者', charName: '夜樱', weapon: 'twin',   hp: 0.90, spd: 1.08, dmg: 0.06, pick: 0.00, regen: 0.0, killHeal: 2, unlock: { kills: 500 }, desc: '移速 +8% · 伤害 +6% · 每次击杀回 2 血 · 初始武器 双刀（扔出回旋）',
       pal: { H: '#6e1f2e', h: '#4a121e', C: '#ff5f7a', c: '#c93350' } },
-    hunter:   { id: 'hunter',   name: '弓箭手', weapon: 'missile', hp: 1.00, spd: 1.00, dmg: 0.00, pick: 0.40, regen: 0.0, killHeal: 0, unlock: { cost: 1200 }, desc: '拾取范围 +40% · 初始武器 追踪弹',
+    hunter:   { id: 'hunter',   name: '弓箭手', charName: '蜜杏', weapon: 'missile', hp: 1.00, spd: 1.00, dmg: 0.00, pick: 0.40, regen: 0.0, killHeal: 0, unlock: { cost: 1200 }, desc: '拾取范围 +40% · 初始武器 追踪弹',
       pal: { H: '#6e5715', h: '#4e3d0d', C: '#ffce5c', c: '#c99a2e' } },
   }
   var CLASS_ORDER = ['ranger', 'mage', 'guardian', 'assassin', 'hunter']

@@ -667,5 +667,48 @@ console.log('--- 18) 忍者双刀 + 伤害飘字合并 ---')
 })()
 
 
+;(function () {
+  console.log('\n[19] 五角色名字')
+  var expect = { ranger: '星澜', mage: '卡俄斯', guardian: '晴音', assassin: '夜樱', hunter: '蜜杏' }
+  Sim.CLASS_ORDER.forEach(function (id) {
+    check(Sim.CLASSES[id].charName === expect[id], id + ' 名字为 ' + expect[id])
+  })
+  var fs = require('fs')
+  var mainSrc = fs.readFileSync(__dirname + '/../app/assets/game/main.js', 'utf8')
+  check(mainSrc.indexOf('j.charName') >= 0, '职业卡显示角色名字')
+})()
+
+;(function () {
+  console.log('\n[20] 蓄力帧不胀大')
+  // 蓄力帧内容高与走路帧相同，放大补偿须克制（圣骑士曾 +12% 胀大一圈）；
+  // 蹲伏攻击帧内容矮，补偿保留
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  var block = renderSrc.slice(renderSrc.indexOf('var FRAME_SCALE'), renderSrc.indexOf('var STRIKE_LIFT'))
+  ;['ranger', 'guardian', 'assassin', 'hunter'].forEach(function (id) {
+    var m = block.match(new RegExp(id + ':\\s*\\{[^}]*4: ([0-9.]+)'))
+    check(!!m && parseFloat(m[1]) <= 1.04, id + ' 蓄力帧放大 <=1.04（' + (m && m[1]) + '）')
+  })
+  var mageWalk = block.match(/mage:\s*\{[^}]*0: ([0-9.]+)/)
+  var mageCharge = block.match(/mage:\s*\{[^}]*4: ([0-9.]+)/)
+  check(!!mageWalk && !!mageCharge && parseFloat(mageCharge[1]) <= parseFloat(mageWalk[1]) * 1.04, 'mage 蓄力帧放大与走路帧同档（v50蓄力帧含高举法杖、身体内容矮约6%，小幅补偿）')
+  var guardianAtk = block.match(/guardian:\s*\{[^}]*5: ([0-9.]+)/)
+  check(!!guardianAtk && parseFloat(guardianAtk[1]) >= 1.1, 'guardian 蹲伏攻击帧补偿保留（' + (guardianAtk && guardianAtk[1]) + '）')
+})()
+
+;(function () {
+  console.log('\n[21] 职业卡头像本体等高')
+  var fs = require('fs')
+  var mainSrc = fs.readFileSync(__dirname + '/../app/assets/game/main.js', 'utf8')
+  var html = fs.readFileSync(__dirname + '/../app/assets/index.html', 'utf8')
+  check(mainSrc.indexOf('jobAvatar av-') >= 0, '职业卡头像带逐人校准类')
+  ;['mage', 'guardian'].forEach(function (id) {
+    var m = html.match(new RegExp('\\.av-' + id + '[^}]*scale\\(([0-9.]+)\\)'))
+    check(!!m && parseFloat(m[1]) >= 1.1 && parseFloat(m[1]) <= 1.15, id + ' 宽立绘头像放大校准（' + (m && m[1]) + '）')
+  })
+  var ma = html.match(/\.av-assassin[^}]*scale\(([0-9.]+)\)/)
+  check(!!ma && parseFloat(ma[1]) > 1 && parseFloat(ma[1]) <= 1.05, 'assassin 头像小幅校准（' + (ma && ma[1]) + '）')
+})()
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)

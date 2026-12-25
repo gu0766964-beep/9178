@@ -1112,7 +1112,7 @@
 
   function refreshCurJob() {
     var j = Sim.CLASSES[currentJob] || Sim.CLASSES.ranger
-    el.curJob.textContent = j.name + ' · ' + j.desc
+    el.curJob.textContent = (j.charName ? j.charName + ' · ' : '') + j.name + ' · ' + j.desc
   }
 
   function renderJobs() {
@@ -1136,8 +1136,8 @@
         tag = '<span class="jtag lock">' + t2 + '</span>'
       }
       html += '<button class="' + cls + '" data-j="' + id + '">' +
-        '<img class="jobAvatar" src="' + ((window.MOW_CHARACTERS && window.MOW_CHARACTERS[id]) || ('game/characters/' + id + '.png')) + '" alt="" aria-hidden="true">' +
-        '<span class="jobText"><span class="jname">' + j.name + tag + '</span>' +
+        '<img class="jobAvatar av-' + id + '" src="' + ((window.MOW_CHARACTERS && window.MOW_CHARACTERS[id]) || ('game/characters/' + id + '.png')) + '" alt="" aria-hidden="true">' +
+        '<span class="jobText"><span class="jname">' + (j.charName ? j.charName + ' · ' : '') + j.name + tag + '</span>' +
         '<span class="jdesc">' + j.desc + '</span></span>' +
         '</button>'
     }
@@ -1158,7 +1158,7 @@
       currentJob = id
       saveAll()
       sfx.level()
-      toast('已选择职业：' + j.name)
+      toast('已选择：' + (j.charName ? j.charName + ' · ' : '') + j.name)
       renderJobs()
       refreshCurJob()
       return
@@ -1172,7 +1172,7 @@
         currentJob = id
         saveAll()
         sfx.coin()
-        toast('已购买并选择：' + j.name)
+        toast('已购买并选择：' + (j.charName ? j.charName + ' · ' : '') + j.name)
         renderJobs()
         refreshCurJob()
       } else {
@@ -1219,7 +1219,7 @@
         unlocked.push(id)
         saveAll()
         sfx.level()
-        toast('新职业解锁：' + Sim.CLASSES[id].name)
+        toast('新角色解锁：' + (Sim.CLASSES[id].charName ? Sim.CLASSES[id].charName + ' · ' : '') + Sim.CLASSES[id].name)
       }
     }
   }
