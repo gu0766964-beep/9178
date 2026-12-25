@@ -8,6 +8,33 @@
   var JOB_GLOW = { ranger: 'cyan', mage: 'red', guardian: 'cyan', assassin: 'pink', hunter: 'gold' }
   function jobRgb(s) { return JOB_RGB[s.job] || JOB_RGB.ranger }
 
+  // 特效精装修小件（最后一版）：四角星屑 + 刻度环，全部低透明度、
+  // 中心透空，给单色线条/圆环加层次与辨识度，不遮角色本体
+  function sparkle(ctx, x, y, r, rgb, alpha) {
+    if (r <= 0.4 || alpha <= 0.02) return
+    ctx.fillStyle = 'rgba(' + rgb + ',' + alpha.toFixed(3) + ')'
+    ctx.beginPath()
+    ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.26, y - r * 0.26)
+    ctx.lineTo(x + r, y); ctx.lineTo(x + r * 0.26, y + r * 0.26)
+    ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.26, y + r * 0.26)
+    ctx.lineTo(x - r, y); ctx.lineTo(x - r * 0.26, y - r * 0.26)
+    ctx.closePath(); ctx.fill()
+  }
+  function tickRing(ctx, x, y, r, rgb, alpha, n, rot, yScale) {
+    if (r < 12 || alpha <= 0.02) return
+    ctx.strokeStyle = 'rgba(' + rgb + ',' + alpha.toFixed(3) + ')'
+    ctx.lineWidth = 1.6
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    for (var i = 0; i < n; i++) {
+      var a = rot + i * Math.PI * 2 / n
+      var c = Math.cos(a), sn = Math.sin(a)
+      ctx.moveTo(x + c * r * 0.92, y + sn * r * 0.92 * yScale)
+      ctx.lineTo(x + c * r * 1.05, y + sn * r * 1.05 * yScale)
+    }
+    ctx.stroke()
+  }
+
   function makeGlow(color, size) {
     var c = document.createElement('canvas')
     c.width = c.height = size
@@ -202,6 +229,20 @@
         var ang = s.orbitPhase + (b * Math.PI * 2) / ost.blades
         var bx = s.player.x + Math.cos(ang) * ost.radius
         var by = s.player.y + Math.sin(ang) * ost.radius
+        // 旋刃轨迹弧：沿轨道拖一段身份色渐隐弧+刃尖星屑，
+        // 不再是几把孤零零的银白小刃绕圈（精装修）
+        ctx.strokeStyle = 'rgba(' + jobRgb(s) + ',0.30)'
+        ctx.lineWidth = 3
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.arc(s.player.x, s.player.y, ost.radius, ang - 0.55, ang - 0.06)
+        ctx.stroke()
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.arc(s.player.x, s.player.y, ost.radius, ang - 0.34, ang - 0.04)
+        ctx.stroke()
+        sparkle(ctx, bx, by - 12, 3.2 + Math.sin(time * 9 + b * 2.1) * 1.1, jobRgb(s), 0.75)
         ctx.save()
         ctx.translate(bx, by)
         ctx.rotate(ang + Math.PI / 2 + time * 6)
@@ -238,6 +279,15 @@
         ctx.save()
         ctx.translate(bl.x, bl.y)
         ctx.rotate(Math.atan2(bl.vy, bl.vx))
+        // 蜂蜜金拖尾渐变+尾羽碎光：箭飞过留一线金光（精装修）
+        var trailG = ctx.createLinearGradient(-34, 0, -10, 0)
+        trailG.addColorStop(0, 'rgba(245,197,66,0)')
+        trailG.addColorStop(1, 'rgba(245,197,66,0.55)')
+        ctx.strokeStyle = trailG
+        ctx.lineWidth = 3
+        ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(-10, 0); ctx.stroke()
+        sparkle(ctx, -22, Math.sin(time * 14 + bl.x * 0.05) * 3, 2.6, '245,197,66', 0.8)
         ctx.strokeStyle = '#e8a83e'
         ctx.lineWidth = 2.4
         ctx.lineCap = 'round'
@@ -266,6 +316,16 @@
         ctx.arc(6.5, 0, 11.5, Math.PI * 1.62, Math.PI * 0.38, true)
         ctx.closePath()
         ctx.fill()
+        // 月轮紫边描线+环绕小星点：月牙有轮廓有伴星（精装修）
+        ctx.strokeStyle = 'rgba(168,110,255,0.85)'
+        ctx.lineWidth = 1.6
+        ctx.beginPath()
+        ctx.arc(0, 0, 14, Math.PI * 0.32, Math.PI * 1.68)
+        ctx.stroke()
+        for (var mi = 0; mi < 3; mi++) {
+          var ma = time * 5 + mi * Math.PI * 2 / 3
+          sparkle(ctx, Math.cos(ma) * 17, Math.sin(ma) * 17, 2.4, '200,160,255', 0.85)
+        }
         ctx.fillStyle = 'rgba(255,255,255,0.45)'
         ctx.beginPath()
         ctx.arc(-9, -6, 2.2, 0, Math.PI * 2)
@@ -291,6 +351,21 @@
         ctx.beginPath()
         ctx.ellipse(2, -1.5, 6, 2.2, -0.25, 0, Math.PI * 2)
         ctx.fill()
+        // 花瓣刃双瓣+瓣脉：小瓣错位叠在主瓣后，樱粉脉线（精装修）
+        ctx.save()
+        ctx.rotate(0.85)
+        ctx.fillStyle = 'rgba(255,150,195,0.75)'
+        ctx.beginPath()
+        ctx.moveTo(9, 0)
+        ctx.quadraticCurveTo(2, -5.5, -7, -2)
+        ctx.quadraticCurveTo(-10, 0, -7, 2)
+        ctx.quadraticCurveTo(2, 5.5, 9, 0)
+        ctx.closePath(); ctx.fill()
+        ctx.restore()
+        ctx.strokeStyle = 'rgba(219,80,140,0.8)'
+        ctx.lineWidth = 1.1
+        ctx.beginPath(); ctx.moveTo(11, 0); ctx.quadraticCurveTo(1, -1.2, -8, 0); ctx.stroke()
+        sparkle(ctx, -14, Math.sin(time * 11 + bl.y * 0.06) * 4, 2.4, '255,150,195', 0.8)
         ctx.restore()
       } else if (bl.kind === 'twin') {
         // 双刀：银白短刃+樱粉刃纹，飞行中高速旋转，返程更亮
@@ -315,9 +390,21 @@
         ctx.fill()
         ctx.fillStyle = '#2b2135'
         ctx.fillRect(-14.5, -1.6, 4.5, 3.2)
+        // 双刀樱粉旋转弧拖尾：刃转到哪弧跟到哪（精装修）
+        ctx.strokeStyle = 'rgba(244,114,182,0.55)'
+        ctx.lineWidth = 2.2
+        ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.arc(0, 0, 16.5, -0.4, 1.15); ctx.stroke()
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)'
+        ctx.lineWidth = 1
+        ctx.beginPath(); ctx.arc(0, 0, 16.5, 0.5, 1.15); ctx.stroke()
         ctx.restore()
       } else if (bl.kind === 'shard') {
-        // 碎冰：半透明菱形冰晶，尾迹更细长
+        // 碎冰：半透明菱形冰晶，尾迹更细长；冰蓝光晕+冰面刻线+
+        // 尾后冰屑星点，不再是光秃秃一块菱形（精装修）
+        ctx.globalAlpha = 0.3
+        ctx.drawImage(this.glow.cyan, bl.x - 17, bl.y - 17, 34, 34)
+        ctx.globalAlpha = 1
         ctx.save()
         ctx.translate(bl.x, bl.y)
         ctx.rotate(bl.angle || 0)
@@ -336,6 +423,13 @@
         ctx.lineTo(-2, -1.6)
         ctx.closePath()
         ctx.fill()
+        ctx.strokeStyle = 'rgba(90,180,230,0.8)'
+        ctx.lineWidth = 0.9
+        ctx.beginPath()
+        ctx.moveTo(12, 0); ctx.lineTo(-4, 0)
+        ctx.moveTo(3, -2.2); ctx.lineTo(1, 2.2)
+        ctx.stroke()
+        sparkle(ctx, -11, Math.sin(time * 13 + bl.x * 0.07) * 3, 2.2, '150,225,255', 0.85)
         ctx.restore()
       } else {
         ctx.save()
@@ -353,6 +447,14 @@
         ctx.strokeStyle = 'rgba(' + jobRgb(s) + ',0.9)'
         ctx.lineWidth = 1.4
         ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-3, 0); ctx.stroke()
+        // 飞刀身份色拖尾渐变（精装修）
+        var knifeG = ctx.createLinearGradient(-26, 0, -5, 0)
+        knifeG.addColorStop(0, 'rgba(' + jobRgb(s) + ',0)')
+        knifeG.addColorStop(1, 'rgba(' + jobRgb(s) + ',0.5)')
+        ctx.strokeStyle = knifeG
+        ctx.lineWidth = 2.4
+        ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(-5, 0); ctx.stroke()
         ctx.restore()
       }
     }
@@ -455,6 +557,18 @@
         ctx.beginPath()
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2)
         ctx.stroke()
+        // 冲击波刻度环+内细环：环面有刻度缓转，不再光秃秃一圈线（精装修）
+        tickRing(ctx, f.x, f.y, f.r, hostileNova ? '255,122,69' : jobRgb(s),
+          k * 0.55, 16, time * 0.9, 1)
+        if (f.r > 26) {
+          ctx.strokeStyle = hostileNova
+            ? 'rgba(255,150,100,' + (k * 0.35).toFixed(3) + ')'
+            : 'rgba(' + jobRgb(s) + ',' + (k * 0.32).toFixed(3) + ')'
+          ctx.lineWidth = 1.4
+          ctx.beginPath()
+          ctx.arc(f.x, f.y, f.r * 0.84, 0, Math.PI * 2)
+          ctx.stroke()
+        }
         if (hostileNova && f.r > 14) {
           ctx.strokeStyle = 'rgba(255,90,60,' + (k * 0.45).toFixed(3) + ')'
           ctx.lineWidth = 2
@@ -491,6 +605,12 @@
         ctx.beginPath()
         ctx.arc(f.x, f.y, Math.max(2, br * 0.12), 0, Math.PI * 2)
         ctx.fill()
+        // 花火外圈蜂蜜金碎光星点（精装修）
+        for (var bi2 = 0; bi2 < 6; bi2++) {
+          var ba2 = bi2 * Math.PI / 3 + (1 - k) * 0.9 + 0.52
+          sparkle(ctx, f.x + Math.cos(ba2) * br * 1.12, f.y + Math.sin(ba2) * br * 1.12,
+            3 * k + 1, '245,197,66', k * 0.85)
+        }
         ctx.restore()
       } else if (f.kind === 'chain') {
         // 连锁闪电：沿路径折线，身份色外弧+白芯（旧版恒冰蓝，
@@ -532,6 +652,9 @@
           ctx.beginPath()
           ctx.arc(segs[s2].x, segs[s2].y, 4, 0, Math.PI * 2)
           ctx.fill()
+          // 连锁节点星屑：每个跳点一颗四角星（精装修）
+          sparkle(ctx, segs[s2].x, segs[s2].y, 7 * k + 2, chainRgb, k * 0.9)
+          sparkle(ctx, segs[s2].x, segs[s2].y, 3.4 * k + 1, '255,255,255', k * 0.8)
         }
       } else if (f.kind === 'rain') {
         // 箭雨：身份色警示圈+斜落箭矢（旧版恒金且只有光圈，
@@ -545,11 +668,29 @@
           ctx.beginPath()
           ctx.arc(f.x, f.y, rr * (1 - 0.55 * progR), 0, Math.PI * 2)
           ctx.stroke()
-        } else {
-          ctx.fillStyle = 'rgba(' + rainRgb + ',' + (k * 0.4) + ')'
+          // 箭雨警示刻度环+中心菱形标记：落点一眼可读（精装修）
+          tickRing(ctx, f.x, f.y, rr, rainRgb, 0.35 + 0.4 * progR, 12, time * 1.6, 1)
+          ctx.fillStyle = 'rgba(' + rainRgb + ',' + (0.35 + 0.45 * progR).toFixed(3) + ')'
           ctx.beginPath()
-          ctx.arc(f.x, f.y, rr * (1 - k), 0, Math.PI * 2)
-          ctx.fill()
+          ctx.moveTo(f.x, f.y - 7); ctx.lineTo(f.x + 5, f.y)
+          ctx.lineTo(f.x, f.y + 7); ctx.lineTo(f.x - 5, f.y)
+          ctx.closePath(); ctx.fill()
+        } else {
+          // 命中扩散环+内环，中心透空：旧版身份色实心圆 alpha 0.4
+          // 整块盖住落点怪物，像一块彩色光饼（同蜜杏花火旧问题）
+          var hitR = Math.max(6, rr * (1 - k))
+          ctx.strokeStyle = 'rgba(' + rainRgb + ',' + (k * 0.75).toFixed(3) + ')'
+          ctx.lineWidth = 3.2 * k + 1
+          ctx.beginPath()
+          ctx.arc(f.x, f.y, hitR, 0, Math.PI * 2)
+          ctx.stroke()
+          if (hitR > 16) {
+            ctx.strokeStyle = 'rgba(' + rainRgb + ',' + (k * 0.4).toFixed(3) + ')'
+            ctx.lineWidth = 1.6
+            ctx.beginPath()
+            ctx.arc(f.x, f.y, hitR * 0.68, 0, Math.PI * 2)
+            ctx.stroke()
+          }
         }
         // 箭矢：蓄势末段自上方斜落、命中瞬间钉在落点附近淡出；
         // 位置由落点坐标确定性散布（不逐帧随机抖动），细杆不遮本体
@@ -581,6 +722,11 @@
         var ex = f.x + Math.cos(la) * f.len
         var ey = f.y + Math.sin(la) * f.len
         var g = ctx.createLinearGradient(f.x, f.y, ex, ey)
+        // 死光外层辉光：宽而淡的身份色光晕垫底（精装修）
+        ctx.strokeStyle = 'rgba(' + jobRgb(s) + ',' + (0.16 * Math.sin(k * Math.PI)).toFixed(3) + ')'
+        ctx.lineWidth = f.width * 2.6
+        ctx.lineCap = 'round'
+        ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(ex, ey); ctx.stroke()
         // 死光身份色渐变（旧版恒粉，五人拿了都像夜樱的），白芯保留
         g.addColorStop(0, 'rgba(' + jobRgb(s) + ',' + (0.15 + 0.55 * Math.sin(k * Math.PI)) + ')')
         g.addColorStop(1, 'rgba(' + jobRgb(s) + ',0)')
@@ -597,6 +743,13 @@
         ctx.moveTo(f.x, f.y)
         ctx.lineTo(ex, ey)
         ctx.stroke()
+        // 死光沿束碎光星点+束端爆点（精装修）
+        for (var li2 = 1; li2 <= 4; li2++) {
+          var lt2 = li2 / 5
+          sparkle(ctx, f.x + (ex - f.x) * lt2, f.y + (ey - f.y) * lt2,
+            3.4 * Math.sin(k * Math.PI) + 1, jobRgb(s), 0.75 * Math.sin(k * Math.PI))
+        }
+        sparkle(ctx, ex, ey, 6 * Math.sin(k * Math.PI) + 1.5, '255,255,255', 0.8 * Math.sin(k * Math.PI))
       } else if (f.kind === 'slash') {
         // 近战挥砍弧光：扇形扫过（方向与判定一致），克制不遮挡本体
         var prog2 = 1 - k
@@ -631,6 +784,13 @@
         ctx.beginPath()
         ctx.arc(slx, sly - 6, f.range * 0.94, sweepA - dirS * 0.4, sweepA)
         ctx.stroke()
+        // 近战刃口星屑：两名近战每挥都有碎光沿刃口洒落（精装修，
+        // 旧版只有星澜第三击有星屑，普通挥砍是光秃秃一条弧）
+        for (var sli = 0; sli < 3; sli++) {
+          var sla = sweepA - dirS * (0.08 + sli * 0.2)
+          sparkle(ctx, slx + Math.cos(sla) * f.range * 0.94, sly - 6 + Math.sin(sla) * f.range * 0.94,
+            (3.6 - sli * 0.8) * k + 0.8, colS, k * 0.85)
+        }
         if (f.melee === 'smite') {
           // 晴音盾击天蓝外缘：金色太阳纹章外圈一线天蓝，与天蓝裙呼应
           ctx.strokeStyle = 'rgba(96,165,250,' + (k * 0.5).toFixed(3) + ')'
@@ -674,7 +834,37 @@
         ctx.beginPath()
         ctx.ellipse(shx, shy + 16, sr, sr * 0.36, 0, 0, Math.PI * 2)
         ctx.stroke()
+        // 盾击震荡双环+太阳刻度：金环带刻度缓转（精装修）
+        if (sr > 20) {
+          ctx.strokeStyle = 'rgba(96,165,250,' + (k * 0.3).toFixed(3) + ')'
+          ctx.lineWidth = 1.4
+          ctx.beginPath()
+          ctx.ellipse(shx, shy + 16, sr * 0.78, sr * 0.28, 0, 0, Math.PI * 2)
+          ctx.stroke()
+          tickRing(ctx, shx, shy + 16, sr, '255,214,140', k * 0.5, 12, time * 2.2, 0.36)
+        }
         ctx.restore()
+      } else if (f.kind === 'bosszone') {
+        // Boss 落点预警圈：红圈刻度+收缩内环读秒，触发瞬间爆开环；
+        // 预警期中心只有淡红晕，站位是否安全一眼可判
+        if (!f.done) {
+          var zp = 1 - Math.max(0, f.delay) / Math.max(0.01, f.max - 0.4)
+          ctx.fillStyle = 'rgba(255,60,80,' + (0.05 + zp * 0.10).toFixed(3) + ')'
+          ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill()
+          ctx.strokeStyle = 'rgba(255,85,110,' + (0.55 + zp * 0.4).toFixed(3) + ')'
+          ctx.lineWidth = 2.4
+          ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.stroke()
+          tickRing(ctx, f.x, f.y, f.r, '255,85,110', 0.5 + zp * 0.4, 12, time * 2.4, 1)
+          ctx.strokeStyle = 'rgba(255,210,120,' + (0.35 + zp * 0.5).toFixed(3) + ')'
+          ctx.lineWidth = 2
+          ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1 - zp * 0.85), 0, Math.PI * 2); ctx.stroke()
+          sparkle(ctx, f.x, f.y, 4 + zp * 4, '255,120,140', 0.5 + zp * 0.5)
+        } else {
+          ctx.strokeStyle = 'rgba(255,120,100,' + (k * 0.9).toFixed(3) + ')'
+          ctx.lineWidth = 5 * k + 1
+          ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1.08 - k * 0.25), 0, Math.PI * 2); ctx.stroke()
+          tickRing(ctx, f.x, f.y, f.r, '255,170,120', k * 0.6, 12, time * 3, 1)
+        }
       } else if (f.kind === 'bolt') {
         // 卡俄斯（黑白红）专属：绯红雷光 + 命运红线从法杖连到落点，
         // 与红瞳/红水晶杖/脚下红环同色；其她职业拿雷击仍是蓝白闪电
@@ -698,6 +888,12 @@
         ctx.lineTo(f.x - 6, f.y - 60)
         ctx.lineTo(f.x, f.y)
         ctx.stroke()
+        // 雷击分叉电弧：主干两侧各一支小叉（精装修，不再单线劈下）
+        ctx.lineWidth = 1.4
+        ctx.beginPath()
+        ctx.moveTo(f.x + 4, f.y - 150); ctx.lineTo(f.x + 22, f.y - 118); ctx.lineTo(f.x + 15, f.y - 92)
+        ctx.moveTo(f.x - 4, f.y - 96); ctx.lineTo(f.x - 20, f.y - 70); ctx.lineTo(f.x - 13, f.y - 48)
+        ctx.stroke()
         // 白芯细线：雷光中心发白、边缘带色，克制不过曝
         ctx.strokeStyle = 'rgba(255,255,255,' + (k * 0.65).toFixed(3) + ')'
         ctx.lineWidth = 1.2
@@ -707,9 +903,18 @@
         ctx.lineTo(f.x - 6, f.y - 60)
         ctx.lineTo(f.x, f.y)
         ctx.stroke()
-        ctx.fillStyle = chaosBolt ? 'rgba(225,29,72,' + (k * 0.30) + ')' : 'rgba(160,210,255,' + (k * 0.35) + ')'
+        // 落点贴地椭圆环+小芯，中心透空：旧版实心圆填充盖住
+        // 被劈怪物本体，雷光再细也像一团光饼糊在脚下
+        var boltRgb = chaosBolt ? '225,29,72' : '160,210,255'
+        var boltR = f.r * (1.1 - k * 0.3)
+        ctx.strokeStyle = 'rgba(' + boltRgb + ',' + (k * 0.7).toFixed(3) + ')'
+        ctx.lineWidth = 2.4 * k + 0.8
         ctx.beginPath()
-        ctx.arc(f.x, f.y, f.r * (1.1 - k * 0.3), 0, Math.PI * 2)
+        ctx.ellipse(f.x, f.y, boltR, boltR * 0.38, 0, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.fillStyle = 'rgba(255,255,255,' + (k * 0.55).toFixed(3) + ')'
+        ctx.beginPath()
+        ctx.arc(f.x, f.y - 4, Math.max(1.6, boltR * 0.07), 0, Math.PI * 2)
         ctx.fill()
       }
     }
@@ -2435,18 +2640,19 @@
       ctx.restore()
     }
 
-    // 手动模式的瞄准指示（地面箭头，指向锁定的敌人）
+    // 手动模式的瞄准指示（地面箭头，指向锁定的敌人）：身份色 jc，
+    // 旧版恒粉红，五人手动瞄准都像夜樱的箭头，与脚下环脱节
     if (!s.autoFire) {
       ctx.save()
       ctx.rotate(p.aim || 0)
-      ctx.fillStyle = 'rgba(255,120,140,0.85)'
+      ctx.fillStyle = 'rgba(' + jc + ',0.85)'
       ctx.beginPath()
       ctx.moveTo(R + 18, 0)
       ctx.lineTo(R + 7, 5.5)
       ctx.lineTo(R + 7, -5.5)
       ctx.closePath()
       ctx.fill()
-      ctx.strokeStyle = 'rgba(255,120,140,0.3)'
+      ctx.strokeStyle = 'rgba(' + jc + ',0.3)'
       ctx.lineWidth = 2
       ctx.beginPath()
       ctx.arc(0, 0, R + 13, -0.5, 0.5)

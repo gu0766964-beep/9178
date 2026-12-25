@@ -2098,6 +2098,115 @@
       // ---- BOSS 攻击（八种种类，各自不同技能） ----
       if (e.boss) {
         var kind = e.kind || 'king'
+        // Boss 走位（最后一版）：不再只直线朝玩家走。模式周期切换——
+        // 蛇形接近（边逼近边左右摆）/ 横移（垂直于玩家方向平移）/
+        // 绕圈（绕玩家转并保持本种类专属距离，太近拉开、太远逼近）；
+        // 半血狂怒后移速与切换节奏加快。冲刺/蓄力/瞬移前摇期间由
+        // 各自技能逻辑接管移动，这里不覆盖，保证前摇可读、公平可躲
+        if (e.moveT === undefined) {
+          e.moveT = 1.2 + s.rng() * 1.5; e.moveMode = 0
+          e.strafeDir = s.rng() < 0.5 ? -1 : 1
+          e.altCd = 3.2 + s.rng() * 2; e.phase2 = false
+        }
+        var hpFrac = e.maxHp > 0 ? e.hp / e.maxHp : 1
+        if (!e.phase2 && hpFrac < 0.5) {
+          e.phase2 = true
+          e.moveT = Math.min(e.moveT, 0.6)
+          e.altCd = Math.min(e.altCd, 1.2)
+          pushText(s, e.x, e.y - e.r - 18, '狂怒！', '#ff5577', 1.4)
+          s.camera.shake = Math.min(10, s.camera.shake + 4)
+          spawnParticles(s, e.x, e.y, e.color, 18)
+        }
+        e.moveT -= dt
+        if (e.moveT <= 0) {
+          e.moveMode = (e.moveMode + 1 + Math.floor(s.rng() * 2)) % 3
+          if (s.rng() < 0.45) e.strafeDir = -e.strafeDir
+          e.moveT = (e.phase2 ? 1.7 : 2.5) + s.rng() * 1.1
+        }
+        if (!(e.dash > 0) && !(e.windD > 0) && !(e.tele > 0)) {
+          var prefR = { king: 175, mage: 305, cannon: 325, wraith: 155, titan: 195, plague: 300, brood: 285, storm: 285 }[kind] || 220
+          var ux = dx / d, uy = dy / d
+          var txv = -uy * e.strafeDir, tyv = ux * e.strafeDir
+          var spd = e.speed * (e.phase2 ? 1.22 : 1)
+          var radial, tang
+          if (e.moveMode === 0) { // 蛇形接近
+            radial = d > prefR * 0.55 ? 1 : 0.25
+            tang = Math.sin(s.time * 2.1 + e.id) * 0.55
+          } else if (e.moveMode === 1) { // 横移走位
+            radial = Math.max(-0.7, Math.min(0.7, (d - prefR) / 160))
+            tang = 1.05
+          } else { // 绕圈保持距离
+            radial = Math.max(-1, Math.min(1, (d - prefR) / 110))
+            tang = 0.85
+          }
+          chaseX = (ux * radial + txv * tang) * spd
+          chaseY = (uy * radial + tyv * tang) * spd
+        }
+        // Boss 第二招（专属组合，半血强化）：与主招错开节奏，
+        // 落点类先出预警圈再结算，公平可躲、不瞬杀
+        e.altCd -= dt
+        if (e.altCd <= 0 && d < 760) {
+          e.altCd = ((e.phase2 ? 4.2 : 6) + s.rng() * 1.8) * e.freqI
+          var zone = function (zx, zy, zr, zdmg, zdelay) {
+            s.effects.push({ kind: 'bosszone', x: zx, y: zy, r: zr, dmg: zdmg, delay: zdelay, life: zdelay + 0.4, max: zdelay + 0.4, done: false, color: e.color })
+          }
+          if (kind === 'king') {
+            // 落点轰炸：玩家脚下+左右封位，半血十字五连
+            zone(p.x, p.y, 88, e.dmg * 0.85, 0.95)
+            zone(p.x - 130, p.y + 40, 80, e.dmg * 0.8, 1.1)
+            zone(p.x + 130, p.y + 40, 80, e.dmg * 0.8, 1.1)
+            if (e.phase2) { zone(p.x, p.y - 135, 80, e.dmg * 0.8, 1.25); zone(p.x, p.y + 135, 80, e.dmg * 0.8, 1.25) }
+          } else if (kind === 'mage') {
+            // 冰晶陨落：追踪玩家当前位置的预警落点，半血四连
+            var zn = e.phase2 ? 4 : 2
+            for (var zi = 0; zi < zn; zi++) zone(p.x + (s.rng() - 0.5) * 190, p.y + (s.rng() - 0.5) * 190, 78, e.dmg * 0.8, 0.9 + zi * 0.22)
+          } else if (kind === 'cannon') {
+            // 霰弹散射：扇面慢速弹幕封走位，半血更密
+            var pn = e.phase2 ? 11 : 7
+            var pa3 = Math.atan2(dy, dx)
+            for (var pi3 = 0; pi3 < pn; pi3++) {
+              var paa = pa3 + (pi3 - (pn - 1) / 2) * 0.16
+              ebPush(s, { x: e.x, y: e.y, vx: Math.cos(paa) * 135, vy: Math.sin(paa) * 135, r: 8, dmg: e.dmg * 0.5, life: 5, color: '#ffb066' })
+            }
+            s.camera.shake = Math.min(10, s.camera.shake + 2)
+          } else if (kind === 'wraith') {
+            // 影刃落点：沿玩家方向三连预警圈，半血五连
+            var wn = e.phase2 ? 5 : 3
+            var wa = Math.atan2(dy, dx)
+            for (var wi = 0; wi < wn; wi++) zone(p.x + Math.cos(wa) * (wi - (wn - 1) / 2) * 95, p.y + Math.sin(wa) * (wi - (wn - 1) / 2) * 95, 72, e.dmg * 0.8, 0.8 + wi * 0.15)
+          } else if (kind === 'titan') {
+            // 跳砸震荡：以自身为中心大预警圈，须拉开距离；半血外圈追加
+            pushText(s, e.x, e.y - e.r - 14, '！', '#ffce5c', 0.8)
+            zone(e.x, e.y, 185, e.dmg * 1.0, 1.05)
+            if (e.phase2) for (var ti2 = 0; ti2 < 4; ti2++) zone(e.x + Math.cos(ti2 * Math.PI / 2 + 0.78) * 240, e.y + Math.sin(ti2 * Math.PI / 2 + 0.78) * 240, 85, e.dmg * 0.85, 1.3)
+          } else if (kind === 'plague') {
+            // 毒云三连抛：扇面封路，半血五连
+            var qn = e.phase2 ? 5 : 3
+            var qa = Math.atan2(dy, dx)
+            for (var qi = 0; qi < qn; qi++) {
+              var qaa = qa + (qi - (qn - 1) / 2) * 0.34
+              ebPush(s, { x: e.x, y: e.y, vx: Math.cos(qaa) * 58, vy: Math.sin(qaa) * 58, r: 24, dmg: e.dmg * 0.42, life: 3.4, color: '#7ce88d', slime: true })
+            }
+          } else if (kind === 'brood') {
+            // 混编召唤：疾走虫+爆裂者，半血多一只爆裂者（有上限）
+            if (s.enemies.length < 150) {
+              var mix = e.phase2 ? ['runner', 'runner', 'bomber', 'bomber'] : ['runner', 'runner', 'bomber']
+              for (var mi2 = 0; mi2 < mix.length; mi2++) {
+                var me = spawnEnemy(s, mix[mi2], 0.35)
+                if (me) { var ma2 = s.rng() * TAU; me.x = e.x + Math.cos(ma2) * 58; me.y = e.y + Math.sin(ma2) * 58; me.hp = me.maxHp * 0.65 }
+              }
+              s.camera.shake = Math.min(10, s.camera.shake + 1.5)
+            }
+          } else {
+            // 风暴环形闪电：整圈弹幕+两发追踪，半血更密
+            var rn = e.phase2 ? 16 : 10
+            for (var rj = 0; rj < rn; rj++) {
+              var ra3 = (rj / rn) * TAU + e.wob * 0.4
+              ebPush(s, { x: e.x, y: e.y, vx: Math.cos(ra3) * 115, vy: Math.sin(ra3) * 115, r: 8, dmg: e.dmg * 0.5, life: 5.5, color: '#59dcff' })
+            }
+            s.camera.shake = Math.min(10, s.camera.shake + 2)
+          }
+        }
         if (kind === 'king') {
           // 巨战王：扇形弹幕（3.2s）+ 周期冲撞（蓄力 0.8s → 冲刺 1s ×4.5）
           if (e.atkCd > 0) {
@@ -2448,6 +2557,22 @@
             damageInRadius(s, f.x, f.y, f.r, f.dmg, 'rain')
             s.camera.shake = Math.min(10, s.camera.shake + 1.2)
             f.life = 0.4
+          }
+        }
+      } else if (f.kind === 'bosszone') {
+        // Boss 落点预警圈：预警先于伤害——延迟期间只画圈不结算，
+        // 玩家走出圈外即完全躲开；触发瞬间圈内才受伤
+        if (f.delay > 0) {
+          f.delay -= dt
+          if (f.delay <= 0 && !f.done) {
+            f.done = true
+            f.life = 0.4
+            var zdx = p.x - f.x, zdy = p.y - f.y
+            if (zdx * zdx + zdy * zdy < (f.r + p.r * 0.6) * (f.r + p.r * 0.6)) {
+              hurtPlayer(s, f.dmg, null, f.x, f.y)
+            }
+            spawnParticles(s, f.x, f.y, f.color || '#ff5577', 12)
+            s.camera.shake = Math.min(10, s.camera.shake + 2)
           }
         }
       } else if (f.kind === 'bolt') {

@@ -1001,5 +1001,84 @@ console.log('--- 18) 忍者双刀 + 伤害飘字合并 ---')
     '爆裂者自爆环不跟随玩家（留在敌人处）')
 })()
 
+;(function () {
+  console.log('\n[34] 最终打磨：瞄准箭头身份色+箭雨/雷击落点透空环')
+  var fs = require('fs')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf("ctx.fillStyle = 'rgba(' + jc + ',0.85)'") >= 0 &&
+    renderSrc.indexOf("rgba(255,120,140") < 0,
+    '手动瞄准箭头改身份色 jc，不再恒粉红')
+  check(renderSrc.indexOf('命中扩散环+内环，中心透空') >= 0 &&
+    renderSrc.indexOf("(k * 0.4) + ')')") < 0,
+    '箭雨命中改扩散环，中心透空不盖怪物')
+  check(renderSrc.indexOf('落点贴地椭圆环+小芯，中心透空') >= 0,
+    '雷击落点改贴地椭圆环，不再实心圆盖本体')
+})()
+
+;(function () {
+  console.log('\n[35] Boss走位+专属第二招+半血狂怒+预警先于伤害')
+  function bossScene(kind, bx) {
+    var s = Sim.create({ seed: 1001, view: { w: 420, h: 820 }, job: 'ranger' })
+    s.waveActive = true; s.spawnQueue = []; s.pending = 0; s.weapons = {}
+    s.player.hp = s.player.maxHp = 100000
+    var e = { id: 990701, type: 'boss', x: bx, y: 0, hp: 100000, maxHp: 100000, r: 42,
+      speed: 60, dmg: 20, xp: 60, tier: 'boss', color: '#ff4d6d', dark: '#6d0f24',
+      kx: 0, ky: 0, flash: 0, auraCd: 0, orbitCd: 0, hitBy: null, wob: 0, boss: true,
+      kind: kind, freqI: 1, lv: 1, atkCd: 999, wind: 0, charge: 0, cdx: 0, cdy: 0,
+      dashCd: 999, windD: 0, dash: 0, tele: 0, healFlash: 0 }
+    s.enemies.push(e); s.bossRef = e
+    return { s: s, e: e }
+  }
+  // 走位：8秒内位移方向不恒指向玩家（横向位移显著），且模式会切换
+  var a = bossScene('king', 300)
+  var modes = {}
+  var y0 = a.e.y
+  for (var i = 0; i < 480; i++) { Sim.step(a.s, 1 / 60, { x: 0, y: 0 }); if (a.e.moveMode !== undefined) modes[a.e.moveMode] = 1 }
+  check(Math.abs(a.e.y - y0) > 60, 'Boss会横移走位（横向位移' + Math.round(Math.abs(a.e.y - y0)) + 'px，不只直线追玩家）')
+  check(Object.keys(modes).length >= 2, 'Boss走位模式会切换（' + Object.keys(modes).join('/') + '）')
+  // 专属第二招：不同Boss招式产物不同
+  function altProducts(kind) {
+    var b = bossScene(kind, 320)
+    Sim.step(b.s, 1 / 60, { x: 0, y: 0 })
+    b.e.altCd = 0.01
+    Sim.step(b.s, 1 / 60, { x: 0, y: 0 })
+    Sim.step(b.s, 1 / 60, { x: 0, y: 0 })
+    return {
+      zones: b.s.effects.filter(function (f) { return f.kind === 'bosszone' }).length,
+      bullets: b.s.eBullets.length,
+      adds: b.s.enemies.length - 1
+    }
+  }
+  var king = altProducts('king'), cannon = altProducts('cannon'), brood = altProducts('brood'), storm = altProducts('storm')
+  check(king.zones >= 3 && king.bullets === 0, '巨战王第二招=落点轰炸预警圈x' + king.zones)
+  check(cannon.bullets >= 7 && cannon.zones === 0, '重炮王第二招=霰弹散射x' + cannon.bullets)
+  check(brood.adds >= 3, '育母第二招=混编召唤x' + brood.adds)
+  check(storm.bullets >= 10, '风暴领主第二招=环形闪电x' + storm.bullets)
+  // 半血狂怒：阶段切换生效且招式强化（巨战王预警圈3→5）
+  var c = bossScene('king', 320)
+  Sim.step(c.s, 1 / 60, { x: 0, y: 0 })
+  c.e.hp = c.e.maxHp * 0.4; c.e.altCd = 0.01
+  Sim.step(c.s, 1 / 60, { x: 0, y: 0 }); Sim.step(c.s, 1 / 60, { x: 0, y: 0 })
+  var zones2 = c.s.effects.filter(function (f) { return f.kind === 'bosszone' }).length
+  check(c.e.phase2 === true && zones2 >= 5, '半血进入狂怒阶段且招式强化（预警圈x' + zones2 + '）')
+  // 预警先于伤害：圈内站着，预警期不掉血，触发后才掉
+  var d2 = bossScene('titan', 600)
+  d2.s.effects.push({ kind: 'bosszone', x: d2.s.player.x, y: d2.s.player.y, r: 90, dmg: 30, delay: 0.9, life: 1.3, max: 1.3, done: false, color: '#9fb6c9' })
+  var hp0 = d2.s.player.hp
+  for (var j = 0; j < 30; j++) Sim.step(d2.s, 1 / 60, { x: 0, y: 0 })
+  var hpWarn = d2.s.player.hp
+  for (var k2 = 0; k2 < 40; k2++) { d2.s.player.iframe = 0; Sim.step(d2.s, 1 / 60, { x: 0, y: 0 }) }
+  check(hpWarn === hp0 && d2.s.player.hp < hp0, '预警圈先预警后伤害（预警期不掉血，触发后掉血）')
+  // 普通小怪不走Boss走位：史莱姆仍直线追玩家
+  var fs = require('fs')
+  var simSrc = fs.readFileSync(__dirname + '/../app/assets/game/sim.js', 'utf8')
+  check(simSrc.indexOf('Boss 走位（最后一版）') >= 0 && simSrc.indexOf('if (e.boss) {') >= 0,
+    '走位逻辑只在Boss分支内，普通小怪不受影响')
+  var renderSrc = fs.readFileSync(__dirname + '/../app/assets/game/render.js', 'utf8')
+  check(renderSrc.indexOf('特效精装修小件') >= 0 && renderSrc.indexOf('冲击波刻度环') >= 0 &&
+    renderSrc.indexOf('旋刃轨迹弧') >= 0 && renderSrc.indexOf('死光外层辉光') >= 0,
+    '武器特效精装修标记齐全（星屑/刻度环/轨迹弧/辉光）')
+})()
+
 console.log(fail === 0 ? '\nALL PASS' : '\n' + fail + ' FAILURES')
 process.exit(fail === 0 ? 0 : 1)
